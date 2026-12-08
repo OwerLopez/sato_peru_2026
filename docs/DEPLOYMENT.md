@@ -61,6 +61,35 @@ suscripciones y auditoría, se puede reconstruir desde el pipeline.
 sigue respondiendo con los datos vigentes hasta el `COMMIT`. La medición de una recarga completa está en
 `artifacts/disponibilidad_durante_carga.json`.
 
+## 3 bis. Asistente normativo (RAG/CRAG con GPU local)
+
+El asistente corre como **servicio aparte** en el equipo con GPU, porque la imagen de la API no incluye PyTorch ni el modelo
+de lenguaje. La API solo hace de *proxy*; si el servicio no está, la pantalla lo indica y el
+resto del sistema funciona igual.
+
+| Requisito | Valor verificado |
+|---|---|
+| GPU | NVIDIA con ≥ 8 GB (probado en RTX 4060 Ti 8 GB: 7,9 GB en uso con escritorio abierto, 86–90 W, 53–58 °C) |
+| Software | `pip install -r requirements.txt -r requirements-nlp.txt` (PyTorch con CUDA, transformers, bitsandbytes, pymupdf) |
+| Modelos | `Qwen/Qwen3-4B-Instruct-2507` (7,6 GB en disco en bf16; se cuantiza a 4 bits al cargar) y `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` en la caché de Hugging Face |
+| Corpus | `python -m sato.pipeline normativa` → `data/rag/normativa_fragmentos.parquet` |
+
+```powershell
+$env:SATO_DATA = "C:\ruta\a\data"; $env:HF_HUB_OFFLINE = "1"
+python -m sato.rag.servicio
+```
+
+Escucha en `127.0.0.1:8001` (`SATO_ASISTENTE_HOST`, `SATO_ASISTENTE_PORT`); al iniciar carga el índice y el modelo (≈ 15 s).
+En `.env` se define `SATO_ASISTENTE_URL=http://host.docker.internal:8001` (API en Docker; verificado el 08-12-2026 con Docker
+Desktop: el contenedor alcanza un servicio del anfitrión ligado a 127.0.0.1) o `http://127.0.0.1:8001` (API sin Docker).
+
+**Controles:** la API admite 2 consultas simultáneas (429 si hay más) y corta a `SATO_ASISTENTE_TIMEOUT` (180 s); nginx limita
+`/api/v1/asistente/consultar` a 6 por minuto por IP con un tiempo de espera propio de 200 s. Cada consulta queda en
+`auditoria` (acción `ASISTENTE_CONSULTA`, sin el texto de la respuesta). Umbrales del CRAG: `SATO_CRAG_ALTO` (0,7),
+`SATO_CRAG_BAJO` (0,3), `SATO_CRAG_ALCANCE` (0,3, ajustado en la partición de desarrollo).
+
+**No exponer el puerto 8001 a la red:** el servicio no autentica; solo debe escuchar en la interfaz local.
+
 ## 4. Alternativa gestionada
 
 * Frontend estático (`web/dist`) en un CDN con reglas de proxy de `/api` al servicio de la API (mismo origen).

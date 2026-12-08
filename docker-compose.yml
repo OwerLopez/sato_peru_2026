@@ -40,6 +40,11 @@ services:
       SATO_SMTP_PASSWORD: ${SATO_SMTP_PASSWORD:-}
       SATO_SMTP_FROM: ${SATO_SMTP_FROM:-}
       SATO_OUTBOX: /app/artifacts/outbox
+      # asistente normativo (servicio local con GPU, fuera de Docker): vacio = desactivado
+      SATO_ASISTENTE_URL: ${SATO_ASISTENTE_URL:-}
+      SATO_ASISTENTE_TIMEOUT: ${SATO_ASISTENTE_TIMEOUT:-180}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped

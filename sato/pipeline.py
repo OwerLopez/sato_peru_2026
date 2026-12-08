@@ -115,6 +115,13 @@ def monitor():
     m.report()
 
 
+def normativa():
+    from sato.rag import corpus
+
+    corpus.descargar()  # normas consolidadas oficiales de gob.pe, con SHA-256 en el manifiesto
+    corpus.construir()  # fragmentos por articulo y reporte de calidad para el asistente normativo
+
+
 def load():
     from sato.serving import load_db
 
@@ -127,9 +134,9 @@ def load():
 
 STEPS = dict(ingest=ingest, staging=staging, integration=integration, features=features, embeddings=embeddings,
              experiments=experiments, release=release, cartera=cartera, cartera_experimentos=cartera_experimentos,
-             monitor=monitor, load=load)
+             monitor=monitor, load=load, normativa=normativa)
 ALL = ["ingest", "staging", "integration", "features", "embeddings", "experiments", "release", "cartera_experimentos", "cartera",
-       "monitor", "load"]
+       "monitor", "load", "normativa"]
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
