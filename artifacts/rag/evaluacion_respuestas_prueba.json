@@ -1,0 +1,43 @@
+{
+ "fecha": "2026-12-08 14:04",
+ "particion": "prueba",
+ "resultados": {
+  "crag": {
+   "preguntas_con_respuesta": 60,
+   "preguntas_fuera_de_alcance": 20,
+   "cita_el_articulo_correcto": 0.75,
+   "articulo_correcto_entre_fuentes": 0.7666666666666667,
+   "abstencion_indebida": 0.08333333333333333,
+   "abstencion_correcta_fuera_de_alcance": 1.0,
+   "respuestas_sin_fundamento": 0.0,
+   "latencia_s_p50": 18.585,
+   "latencia_s_p95": 42.344
+  },
+  "rag": {
+   "preguntas_con_respuesta": 60,
+   "preguntas_fuera_de_alcance": 20,
+   "cita_el_articulo_correcto": 0.7666666666666667,
+   "articulo_correcto_entre_fuentes": 0.8,
+   "abstencion_indebida": 0.1,
+   "abstencion_correcta_fuera_de_alcance": 0.95,
+   "respuestas_sin_fundamento": 0.025,
+   "latencia_s_p50": 14.535,
+   "latencia_s_p95": 60.673999999999936
+  }
+ },
+ "acierto_global": {
+  "rag": 0.8125,
+  "crag": 0.8125
+ },
+ "mcnemar_p_acierto_global": 1.0,
+ "modelo": {
+  "modelo": "Qwen/Qwen3-4B-Instruct-2507",
+  "cuantizacion": "NF4 4 bits (bitsandbytes)",
+  "dispositivo": "NVIDIA GeForce RTX 4060 Ti",
+  "decodificacion": "greedy",
+  "vram_reservada_mb": 14762,
+  "embeddings": "paraphrase-multilingual-MiniLM-L12-v2",
+  "umbral_alto": 0.7,
+  "umbral_bajo": 0.3
+ }
+}

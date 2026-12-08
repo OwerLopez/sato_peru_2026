@@ -90,7 +90,56 @@ Desktop: el contenedor alcanza un servicio del anfitrión ligado a 127.0.0.1) o 
 
 **No exponer el puerto 8001 a la red:** el servicio no autentica; solo debe escuchar en la interfaz local.
 
-## 4. Alternativa gestionada
+## 4. Vercel sin costo (rama `v2`): serverless + Neon + lakehouse en GitHub Releases
+
+Arquitectura del despliegue:
+
+```
+navegador ──> Vercel CDN (web/dist, React)
+          └─> /api/* ──> función Python (api/index.py = sato.api.main:app)
+                          ├─ Neon PostgreSQL (capa Free): obras, predicciones, explicaciones, cartera, usuarios, auditoría
+                          ├─ DuckDB + HTTP por rango ──> GitHub Release `lake-2026-08-31` (Parquet, 425 MB):
+                          │     asientos (2,4 M), evidencia, SIAF mensual, fichas INFOBRAS
+                          └─ Gemini API (asistente; caché y cuota por IP en Neon)
+pipeline, entrenamiento y servicio con GPU: fuera de Vercel (equipo local)
+```
+
+¿Por qué esta arquitectura?
+
+- La base completa ocupa unos 12 GB, y la capa gratuita de Neon admite 1 GB por proyecto.
+- Las cuatro tablas voluminosas, exportadas a Parquet ordenado por la clave de consulta, ocupan 425 MB.
+- Un Release de GitHub admite archivos de hasta 2 GiB y entrega rangos HTTP.
+- DuckDB lee solo el pie del archivo y los grupos de filas de la obra consultada. La paridad con PostgreSQL está verificada: consultas idénticas salvo la búsqueda de texto, que en el lake es por subcadena sin tildes.
+- La API no cambia: sin `SATO_LAKE_URL`, todo se lee de PostgreSQL, como en Docker.
+
+Variables de entorno del proyecto (Production):
+
+| Variable | Valor |
+|---|---|
+| `DATABASE_URL_UNPOOLED` | La crea la integración de Neon. Se usa la conexión directa porque admite `statement_timeout` |
+| `SATO_ENV` | `prod` |
+| `SATO_JWT_SECRET` | 48 bytes aleatorios. Se generan y se cargan sin mostrarlos: `python -c "import secrets;print(secrets.token_urlsafe(48))" \| vercel env add SATO_JWT_SECRET production` |
+| `SATO_CORS_ORIGINS`, `SATO_BASE_URL` | El dominio de producción (`https://<proyecto>.vercel.app`) |
+| `SATO_LAKE_URL` | `https://github.com/OwerLopez/sato_peru_2026/releases/download/lake-2026-08-31` |
+| `SATO_LLM_PROVEEDOR` | `gemini` |
+| `GEMINI_API_KEY` | La clave del titular. La agrega él mismo: `vercel env add GEMINI_API_KEY production` |
+| `SATO_IP_HEADER` | `x-real-ip` (Vercel reescribe la cabecera con la IP del cliente) |
+
+Carga de los datos en Neon. Se cargan todas las tablas salvo las del lake, y se aplica `db/migrations/004_asistente_nube.sql`:
+
+```bash
+python -m sato.lake.exportar <carpeta> # regenerar el lakehouse tras cada carga mensual
+gh release create lake-AAAA-MM-DD --target v2 <carpeta>/*   # publicar los Parquet y manifest.json
+```
+
+Límites que hay que conocer:
+
+- **Uso no comercial.** El plan Hobby de Vercel es solo para uso no comercial. Para vender el servicio hace falta el plan Pro, o volver al despliegue con Docker (sección 2).
+- **Cuota del asistente.** Gemini en capa gratuita tiene un límite diario de solicitudes por proyecto. SATO usa 2 o 3 llamados por pregunta nueva y ninguno para las que están en caché.
+- **Primera consulta.** La primera consulta de una función fría descarga la extensión `httpfs` de DuckDB, por eso la API de esa consulta tarda algunos segundos más.
+
+## 4 bis. Alternativa gestionada con contenedores
+
 
 * Frontend estático (`web/dist`) en un CDN con reglas de proxy de `/api` al servicio de la API (mismo origen).
 * API: la imagen `docker/api.Dockerfile` corre en cualquier servicio de contenedores (`SATO_DATABASE_URL`, `SATO_JWT_SECRET`,
