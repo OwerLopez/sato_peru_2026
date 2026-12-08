@@ -65,15 +65,34 @@ La prueba de McNemar sobre el acierto global da p = 1,0. En las 60 preguntas con
 
 ## 4. Asistente de la nube (Gemini)
 
-- El despliegue en Vercel usa Gemini (`gemini-3.5-flash-lite`, configurable con `SATO_GEMINI_MODELO`) con la misma política CRAG (`sato/rag/nube.py`).
-- **Sus cifras no se reportan aquí porque no se han medido todavía.** Se miden con el mismo conjunto de prueba en cuanto la clave de la API esté configurada. El procedimiento está en la sección 5.
-- Lo que sí está verificado es el comportamiento de la política. Está cubierto por 11 pruebas automatizadas con el proveedor sustituido (`tests/test_rag_nube.py`):
-  - rechazo fuera de alcance sin generar;
-  - abstención ante citas inexistentes;
-  - reformulación cuando la relevancia es baja;
-  - caché;
-  - cuota diaria por IP;
-  - mensaje explícito cuando se agota la cuota del proveedor.
+El despliegue en Vercel usa Gemini (`gemini-3.5-flash-lite`, configurable con `SATO_GEMINI_MODELO`, razonamiento mínimo) con la
+misma política CRAG (`sato/rag/nube.py`). La recuperación es BM25 con raíces en español, sin embeddings, para que la función
+serverless sea liviana. Se evaluó con **el mismo conjunto de prueba** de la sección 3 (60 + 20 preguntas, misma semilla) el
+08-12-2026. Resultados en `artifacts/rag/evaluacion_respuestas_prueba_nube.json`.
+
+| Métrica | CRAG local (Qwen3-4B) | CRAG nube (Gemini) |
+|---|---|---|
+| Cita el artículo correcto (n = 60) | 75,0 % [62,8; 84,2] | **86,7 % [75,8; 93,1]** |
+| Artículo correcto entre las fuentes recuperadas | 76,7 % [64,6; 85,6] | **91,7 % [81,9; 96,4]** |
+| Abstención indebida (n = 60) | 8,3 % [3,6; 18,1] | 8,3 % [3,6; 18,1] |
+| Precisión de cita entre las respondidas | 81,8 % (45/55) | **94,5 % (52/55)** |
+| Rechazo correcto fuera de alcance (n = 20) | 100 % [83,9; 100] | 100 % [83,9; 100] |
+| Respuestas sin fundamento (n = 80) | 0,0 % [0,0; 4,6] | 0,0 % [0,0; 4,6] |
+| Acierto global (n = 80) | 81,25 % | **90,0 % [81,5; 94,8]** |
+| Latencia p50 / p95 | 18,6 s / 42,3 s | 9,2 s / 19,8 s |
+
+Lectura honesta:
+
+- La mejora en recuperación (91,7 % frente a 76,7 %) viene del juez de relevancia de Gemini, que reordena mejor los candidatos
+  de BM25; los intervalos se solapan, así que con n = 60 la diferencia es indicativa, no concluyente.
+- La seguridad no cambia: en ambos casos ninguna respuesta salió sin cita válida y se rechazaron las 20 preguntas fuera de alcance
+  (temas ajenos, pedidos de opinión, inyección de instrucciones).
+- Gemini procesa la pregunta y los fragmentos citados en servidores de Google; el modo local no envía nada fuera del equipo. La
+  interfaz lo dice en cada respuesta.
+- La latencia es la del equipo de evaluación contra la API; en producción la primera consulta tras inactividad suma el arranque en
+  frío de la función (≈ 10 s) y una consulta repetida sale de la caché en ≈ 2 s.
+- El conjunto de preguntas con respuesta se genera con plantilla desde epígrafes; no sustituye una evaluación con preguntas reales
+  de supervisores.
 
 ## 5. Cómo repetir la evaluación
 
@@ -82,4 +101,6 @@ La prueba de McNemar sobre el acierto global da p = 1,0. En las 60 preguntas con
 python -m sato.rag.evaluacion recuperacion
 # respuestas con el modelo local (GPU): 80 preguntas × 2 modos
 python -m sato.rag.evaluacion respuestas prueba 60
+# respuestas con Gemini (necesita GEMINI_API_KEY; reintenta y guarda el avance)
+SATO_LLM_PROVEEDOR=gemini python -m sato.rag.evaluacion nube prueba 60
 ```
