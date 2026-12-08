@@ -1,0 +1,24 @@
+# Subida con `vercel deploy`: solo lo que necesitan la web y la API (los datos pesados viven en Neon y en el Release)
+.venv
+.git
+.env
+.env.*
+web/node_modules
+web/dist
+web/dist-*
+data
+research
+docs
+tests
+docker
+deploy
+scripts
+notebooks
+artifacts/cartera
+artifacts/exante
+artifacts/release
+artifacts/experiments
+artifacts/monitoring
+**/__pycache__
+.coverage
+htmlcov
