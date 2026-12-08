@@ -1,0 +1,20 @@
+# Actualizaciones de seguridad y versiones: acciones de CI, dependencias de Python y de la interfaz web
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: v2
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /
+    target-branch: v2
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: v2
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
