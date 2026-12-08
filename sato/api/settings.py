@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     suscripcion_token_dias: int = 7
     # segundos que se reutiliza una respuesta agregada mientras los datos cargados no cambien
     cache_segundos: int = 300
+    # servicio local de inferencia del asistente (python -m sato.rag.servicio); vacío = asistente no disponible
+    asistente_url: str = ""
+    asistente_timeout: float = 180.0
 
     @property
     def cors_list(self) -> list[str]:

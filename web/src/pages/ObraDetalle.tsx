@@ -11,6 +11,13 @@ import { Cargando, CargandoPagina, Dato, ErrorMsg, EscalaRiesgo, InfoTip, Migas,
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
 import { urlPdf } from '../estatico'
+import { Asistente } from '../components/Asistente'
+
+const PREGUNTAS_OBRA = [
+  '¿Por qué esta obra tiene este nivel de riesgo y qué exige la norma en ese caso?',
+  '¿Qué problemas reportan los asientos recientes del cuaderno?',
+  '¿Qué debe hacer la entidad si la obra acumula atraso?',
+]
 
 interface Detalle {
   obra: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -181,6 +188,9 @@ export default function ObraDetalle() {
           <Tabs.Trigger value="datos" className="pestana">
             Datos de la obra
           </Tabs.Trigger>
+          <Tabs.Trigger value="preguntar" className="pestana">
+            Preguntar
+          </Tabs.Trigger>
           <Tabs.Trigger value="revision" className="pestana">
             Revisión del analista
           </Tabs.Trigger>
@@ -197,6 +207,9 @@ export default function ObraDetalle() {
           </Tabs.Content>
           <Tabs.Content value="datos">
             <DatosObra d={d.data!} />
+          </Tabs.Content>
+          <Tabs.Content value="preguntar">
+            <Asistente cuadernoId={id} prefijo="obra" sugerencias={PREGUNTAS_OBRA} />
           </Tabs.Content>
           <Tabs.Content value="revision">
             {ex.data ? <Revision cuadernoId={id} fechaCorte={ex.data.prediccion.fecha_corte} /> : <Vacio titulo="Sin predicción para revisar" />}

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, BarChart3, BookOpen, Building2, Database, ExternalLink, FileText, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, Database, ExternalLink, FileText, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { CargandoPagina, LimiteDeError, Vacio } from './components/ui'
 import { ESTATICO } from './estatico'
 
 // Cada página se descarga al visitarla: el mapa y los gráficos no se cargan en pantallas que no los usan
+const AsistentePagina = lazy(() => import('./pages/Asistente'))
 const Buscar = lazy(() => import('./pages/Buscar'))
 const Cartera = lazy(() => import('./pages/Cartera'))
 const CarteraDetalle = lazy(() => import('./pages/CarteraDetalle'))
@@ -38,6 +39,7 @@ const NAV = [
     grupo: 'Evidencia',
     items: [
       { to: '/laboratorio', label: 'Validación del modelo', icono: ShieldCheck },
+      { to: '/asistente', label: 'Asistente normativo', icono: BookOpenCheck },
       { to: '/fuentes', label: 'Datos y fuentes', icono: Database },
       { to: '/sistema', label: 'Estado y monitoreo', icono: Activity },
     ],
@@ -387,6 +389,7 @@ export default function App() {
                 <Route path="/laboratorio" element={<Laboratorio />} />
                 <Route path="/modelo" element={<Navigate to="/laboratorio" replace />} />
                 <Route path="/alertas" element={<Navigate to="/obras?nivel=ALTO" replace />} />
+                <Route path="/asistente" element={<AsistentePagina />} />
                 <Route path="/fuentes" element={<Fuentes />} />
                 <Route path="/sistema" element={<Sistema />} />
                 <Route path="/guia" element={<Guia />} />
