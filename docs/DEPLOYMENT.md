@@ -125,11 +125,32 @@ Variables de entorno del proyecto (Production):
 | `GEMINI_API_KEY` | La clave del titular. La agrega él mismo: `vercel env add GEMINI_API_KEY production` |
 | `SATO_IP_HEADER` | `x-real-ip` (Vercel reescribe la cabecera con la IP del cliente) |
 
-Carga de los datos en Neon. Se cargan todas las tablas salvo las del lake, y se aplica `db/migrations/004_asistente_nube.sql`:
+Carga de los datos en Neon. Se cargan todas las tablas salvo las cuatro del lake (`asiento`, `evidencia`, `siaf_mensual`,
+`infobras_obra`), `mef_seguimiento` (no la usa la API) y las de datos personales u operación local (`usuario`, `suscripcion`,
+`auditoria`, `envio_correo`, `revision_alerta`). `NEON_URL` es la cadena `DATABASE_URL_UNPOOLED` del proyecto: la conexión
+con pgbouncer rechaza las opciones de sesión de `pg_restore`.
 
 ```bash
-python -m sato.lake.exportar <carpeta> # regenerar el lakehouse tras cada carga mensual
-gh release create lake-AAAA-MM-DD --target v2 <carpeta>/*   # publicar los Parquet y manifest.json
+# 1. Volcado desde la base local (PostgreSQL 16)
+pg_dump -n sato --schema-only --no-owner --no-privileges -f neon_schema.sql "$LOCAL_URL"
+pg_dump -n sato --data-only -Fc --no-owner \
+  -T sato.asiento -T sato.evidencia -T sato.siaf_mensual -T sato.infobras_obra -T sato.mef_seguimiento \
+  -T sato.usuario -T sato.suscripcion -T sato.auditoria -T sato.envio_correo -T sato.revision_alerta \
+  -T sato.asistente_cache -T sato.asistente_uso -f neon_data.dump "$LOCAL_URL"
+
+# 2. Carga en Neon
+psql "$NEON_URL" -c "create extension if not exists pg_trgm; create extension if not exists unaccent;"
+psql "$NEON_URL" -v ON_ERROR_STOP=1 -f neon_schema.sql
+psql "$NEON_URL" -v ON_ERROR_STOP=1 -f db/migrations/004_asistente_nube.sql
+pg_restore --no-owner --no-privileges --disable-triggers -d "$NEON_URL" neon_data.dump
+psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; refresh materialized view sato.cartera_riesgo_vigente; analyze;"
+```
+
+Tras cada carga mensual se regenera y publica el lakehouse:
+
+```bash
+python -m sato.lake.exportar <carpeta>                       # Parquet ordenados + manifest.json
+gh release create lake-AAAA-MM-DD --target v2 <carpeta>/*    # y SATO_LAKE_URL apunta al nuevo Release
 ```
 
 Límites que hay que conocer:
