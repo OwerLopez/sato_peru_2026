@@ -31,17 +31,19 @@ import numpy as np
 import pandas as pd
 
 from sato.config import FEATURES, STAGING
+from sato.exante.dataset import VERSION_TEMPORAL, corte_dataset, huella
 from sato.exante.train import OUT, fit_select, make
 from sato.models.evaluate import cluster_bootstrap, point_metrics, precision_at_k, threshold_for_fbeta
 
 log = logging.getLogger(__name__)
 TEST_START, TEST_END, VALID_START = pd.Timestamp("2024-01-01"), pd.Timestamp("2025-12-31"), pd.Timestamp("2023-01-01")
-OBS_END = pd.Timestamp("2026-03-31")
 
 
-def panel_for(codigos=None, end: pd.Timestamp = OBS_END, labeled_only: bool = False) -> pd.DataFrame:
+def panel_for(codigos=None, end: pd.Timestamp | None = None, labeled_only: bool = False) -> pd.DataFrame:
     """Panel obra-mes con features ex-ante + SIAF para las obras indicadas (CUI propia), cortes hasta `end`."""
     ds = pd.read_parquet(FEATURES / "exante_dataset.parquet")
+    corte = corte_dataset(ds)
+    end = corte if end is None else min(end, corte)
     cnt = ds.groupby("codigo_unico_de_inversion").size()
     ds = ds[ds["codigo_unico_de_inversion"].map(cnt).eq(1)].copy()
     if labeled_only:
@@ -57,10 +59,10 @@ def panel_for(codigos=None, end: pd.Timestamp = OBS_END, labeled_only: bool = Fa
     con.register("obras", ds[["codigo_infobras", "codigo_unico_de_inversion", "fecha_de_inicio_de_obra", "fin_obs", "fin_prog",
                               "plazo_de_ejecucion_en_dias", "costo_de_obra_en_soles_segun_et_en_soles"]])
     con.sql("""create table cortes as
-        select o.codigo_infobras, o.codigo_unico_de_inversion cui, t::date "T", o.fecha_de_inicio_de_obra::date s, o.fin_prog::date fin_prog,
+        select o.codigo_infobras, o.codigo_unico_de_inversion cui, last_day(t::date) "T", o.fecha_de_inicio_de_obra::date s, o.fin_prog::date fin_prog,
                o.plazo_de_ejecucion_en_dias plazo, nullif(o.costo_de_obra_en_soles_segun_et_en_soles, 0) costo
-        from obras o, generate_series(last_day(o.fecha_de_inicio_de_obra::date), o.fin_obs::date - 1, interval 1 month) g(t)
-        where last_day(t::date) = t::date""")
+        from obras o, generate_series(date_trunc('month', o.fecha_de_inicio_de_obra), o.fin_obs::date - 1, interval 1 month) g(t)
+        where last_day(t::date) < o.fin_obs::date""")
     siaf_glob = (STAGING / "siaf").as_posix() + "/*.parquet"
     con.sql(f"""create table siaf as select cui, make_date(anio, mes, 1) m, sum(monto_devengado) dev
                 from read_parquet('{siaf_glob}') where mes between 1 and 12 group by all""")
@@ -87,7 +89,11 @@ def panel_for(codigos=None, end: pd.Timestamp = OBS_END, labeled_only: bool = Fa
 
 
 def build_panel(out: Path = FEATURES) -> Path:
+    origen = huella(FEATURES / "exante_dataset.parquet")
     df = panel_for(labeled_only=True)
+    if origen != huella(FEATURES / "exante_dataset.parquet"):
+        raise ValueError("El dataset ex-ante cambió durante la construcción del panel")
+    df["dataset_sha256"] = origen
     dst = out / "seguimiento_panel.parquet"
     df.to_parquet(dst, index=False)
     log.info("panel seguimiento: %s filas, %s obras", len(df), df["codigo_infobras"].nunique())
@@ -96,7 +102,13 @@ def build_panel(out: Path = FEATURES) -> Path:
 
 def run(out: Path = OUT) -> dict:
     t0 = time.time()
-    d = pd.read_parquet(FEATURES / "seguimiento_panel.parquet")
+    ruta_panel = FEATURES / "seguimiento_panel.parquet"
+    panel_sha256 = huella(ruta_panel)
+    d = pd.read_parquet(ruta_panel)
+    if panel_sha256 != huella(ruta_panel):
+        raise ValueError("El panel de seguimiento cambió durante la lectura")
+    if not d["dataset_sha256"].eq(huella(FEATURES / "exante_dataset.parquet")).all():
+        raise ValueError("El panel de seguimiento no corresponde al dataset ex-ante")
     d["y"] = d["y_30"].astype(int)
     d["known"] = d["known_30"]
     feats = [c for c in d.columns if c.startswith(("ea_", "hist_", "sg_"))]
@@ -109,7 +121,7 @@ def run(out: Path = OUT) -> dict:
     valid = trainval & (T >= VALID_START)
     train = (T < VALID_START) & (d["known"] < VALID_START)
     X, y = d[feats], d["y"].to_numpy()
-    res = {"n_features": len(feats), "features": feats, "periodos": {k: [str(T[m].min().date()), str(T[m].max().date()), int(m.sum()),
+    res = {"version_temporal": VERSION_TEMPORAL, "dataset_sha256": d["dataset_sha256"].iat[0], "panel_sha256": panel_sha256, "corte_observacion": str(corte_dataset(d).date()), "n_features": len(feats), "features": feats, "periodos": {k: [str(T[m].min().date()), str(T[m].max().date()), int(m.sum()),
            int(d.loc[m, "codigo_infobras"].nunique()), float(d.loc[m, "y"].mean())] for k, m in (("train", train), ("valid", valid), ("test", test))},
            "modelos": {}}
     preds = d.loc[test, ["codigo_infobras", "T", "departamento", "y", "codigo_entidad", "sg_frac_plazo"]].copy()

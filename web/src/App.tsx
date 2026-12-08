@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, ChevronDown, Database, ExternalLink, FileText, HardHat, Handshake, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, fmtFecha, qs, titulo, useEstado } from './api'
 import { useAmbito } from './ambito'
@@ -226,13 +226,20 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
   const { usuario, logout } = useAuth()
   const { departamento, setDepartamento, opciones } = useAmbito()
   const { pathname } = useLocation()
-  // el buscador del teléfono queda abierto solo en la pantalla donde se abrió
-  const [abiertoEn, setAbiertoEn] = useState<string | null>(null)
-  const buscando = abiertoEn === pathname
+  const [panel, setPanel] = useState<{ ruta: string; tipo: 'buscar' | 'ambito' } | null>(null)
+  const botonBusqueda = useRef<HTMLButtonElement>(null)
+  const botonAmbito = useRef<HTMLButtonElement>(null)
+  const activo = panel?.ruta === pathname ? panel.tipo : null
+  const alternar = (tipo: 'buscar' | 'ambito') => setPanel(activo === tipo ? null : { ruta: pathname, tipo })
+  const cerrarPanel = () => {
+    setPanel(null)
+    if (activo === 'ambito') botonAmbito.current?.focus()
+    else if (activo === 'buscar') botonBusqueda.current?.focus()
+  }
   return (
-    <header role="banner" style={{ zIndex: 'var(--z-cabecera)' }} className="sticky top-0 border-b border-linea bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header role="banner" onKeyDown={(e) => { if (e.key === 'Escape' && activo) cerrarPanel() }} style={{ zIndex: 'var(--z-cabecera)' }} className="sticky top-0 border-b border-linea bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
       <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
-        <button className="btn-fantasma size-10 p-0 lg:hidden" onClick={abrirMenu} aria-label="Abrir menú">
+        <button className="btn-fantasma size-11 p-0 lg:hidden" onClick={abrirMenu} aria-label="Abrir menú">
           <Menu className="size-5" />
         </button>
         <div className="lg:hidden">
@@ -246,11 +253,14 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
               <Busqueda />
             </div>
             <div className="flex-1 md:hidden" />
-            <button className="btn-fantasma size-10 p-0 md:hidden" onClick={() => setAbiertoEn(buscando ? null : pathname)} aria-label={buscando ? 'Cerrar búsqueda' : 'Buscar'} aria-expanded={buscando}>
-              {buscando ? <X className="size-5" /> : <Search className="size-5" />}
+            <button ref={botonBusqueda} className="btn-fantasma size-11 p-0 md:hidden" onClick={() => alternar('buscar')} aria-label={activo === 'buscar' ? 'Cerrar búsqueda' : 'Abrir búsqueda de obras'} aria-expanded={activo === 'buscar'}>
+              {activo === 'buscar' ? <X className="size-5" /> : <Search className="size-5" />}
             </button>
           </>
         )}
+        <button ref={botonAmbito} type="button" className="btn-fantasma size-11 p-0 sm:hidden" onClick={() => alternar('ambito')} aria-label="Cambiar ámbito geográfico" aria-expanded={activo === 'ambito'}>
+          <MapPin className="size-5" aria-hidden />
+        </button>
         <label className="hidden items-center gap-2 sm:flex">
           <MapPin className="size-4 text-slate-500" aria-hidden />
           <span className="sr-only">Ámbito geográfico</span>
@@ -282,10 +292,12 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
           </NavLink>
         )}
       </div>
-      {buscando && (
-        <div className="space-y-2 border-t border-slate-100 px-3 py-3 md:hidden">
-          <Busqueda autoFocus alBuscar={() => setAbiertoEn(null)} />
-          <select className="entrada w-full sm:hidden" value={departamento ?? ''} onChange={(e) => setDepartamento(e.target.value || null)} aria-label="Ámbito geográfico (teléfono)">
+      {activo === 'buscar' && (
+        <div className="border-t border-slate-100 px-3 py-3 md:hidden"><Busqueda autoFocus alBuscar={() => setPanel(null)} /></div>
+      )}
+      {activo === 'ambito' && (
+        <div className="border-t border-slate-100 px-3 py-3 sm:hidden">
+          <select autoFocus className="entrada w-full" value={departamento ?? ''} onChange={(e) => { setDepartamento(e.target.value || null); cerrarPanel() }} aria-label="Ámbito geográfico (teléfono)">
             <option value="">Todo el Perú</option>
             {opciones.map((o) => (
               <option key={o.departamento} value={o.departamento}>
@@ -401,23 +413,6 @@ export default function App() {
       >
         Saltar al contenido principal
       </a>
-      <div className="no-imprimir border-b-2 border-senal bg-marca-950 text-marca-100">
-        <p className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-1.5 text-xs sm:px-6">
-          <span className="font-semibold text-white">Prototipo de investigación</span>
-          <span aria-hidden>·</span>
-          {ESTATICO ? (
-            <>
-              <span className="hidden truncate sm:inline">Copia pública de solo lectura con los resultados reales del modelo; no es un sitio oficial de ninguna entidad pública.</span>
-              <span className="truncate sm:hidden">Copia pública de solo lectura.</span>
-            </>
-          ) : (
-            <>
-              <span className="hidden truncate sm:inline">Construido con datos abiertos del Estado peruano; no es un sitio oficial de ninguna entidad pública.</span>
-              <span className="truncate sm:hidden">No es un sitio oficial del Estado.</span>
-            </>
-          )}
-        </p>
-      </div>
       <div className="flex">
         <aside style={{ zIndex: 'var(--z-lateral)' }} className="sticky top-0 hidden h-screen w-72 shrink-0 bg-tinta lg:block">
           <Navegacion />

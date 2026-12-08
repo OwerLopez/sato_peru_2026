@@ -269,9 +269,10 @@ def _construir(o, m, serie, fact, evid, sims, cal, oid: str) -> bytes:
         msg = (f"La obra ya registró el evento formal de atraso el {_fecha(o['fecha_atraso'])}. La última estimación disponible antes de "
                f"esa fecha fue de {_pct(ult['score'])} (nivel {nivel.lower()}).")
     else:
+        hasta = ult["fecha_corte"] + dt.timedelta(days=m["horizonte_dias"])
         msg = (f"Al corte del {_fecha(ult['fecha_corte'])} la obra no registra el evento formal de atraso. El modelo estima una probabilidad de "
                f"<b>{_pct(ult['score'])}</b> de que se registre la causal de demora injustificada (valorización acumulada ejecutada menor al 80 % "
-               f"de la programada; RLCE art. 203 / RLGCP art. 207) en los próximos {m['horizonte_dias']} días si persisten los factores detectados.")
+               f"de la programada; RLCE art. 203 / RLGCP art. 207) hasta el {_fecha(hasta)}, fin de la ventana evaluada para ese corte.")
     conf = ""
     if cal and cal["tasa"] is not None and cal["base"]:
         veces = cal["tasa"] / cal["base"] if cal["base"] else None

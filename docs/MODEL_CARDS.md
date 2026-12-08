@@ -84,3 +84,27 @@ verificables. **Usos no previstos:** asesoría legal, opiniones sobre responsabi
 cualquier tema fuera de contratación y obra pública. **Limitaciones:** la corrección se midió de forma automática (artículo
 citado), no por especialistas; el corpus puede quedar desactualizado frente a nuevas modificaciones; latencia de decenas de
 segundos en una GPU de consumo.
+
+
+## Reevaluación temporal de la cartera al inicio
+
+El 8 de diciembre de 2026 se reevaluó LightGBM sobre el último corte efectivo de INFOBRAS (31 de marzo de 2026).
+La metodología v2 fecha las etiquetas según la evidencia y limita a los resultados previos al inicio tanto el perfil
+de cada actor como la tasa nacional de referencia. El resultado corresponde al componente **al inicio**, con
+partición retrospectiva. El modelo de seguimiento con SIAF y el modelo de alerta del cuaderno requieren sus
+propias validaciones antes de publicar resultados nuevos.
+
+| Prueba nacional de cartera, 2022–junio de 2024 | Resultado |
+|---|---:|
+| Obras evaluadas con etiqueta | 25 949 |
+| Prevalencia de retraso significativo | 52,3 % |
+| ROC-AUC e IC 95 % por entidad | 0,705 [0,677–0,724] |
+| Precisión promedio e IC 95 % por entidad | 0,730 [0,685–0,765] |
+| Brier | 0,231 |
+| Precisión y recall al umbral fijado en validación | 63,3 % y 74,3 % |
+
+El Brier de referencia para una predicción constante igual a la prevalencia del conjunto retrospectivo es 0,249.
+El archivo [de la reevaluación](../artifacts/exante/validacion_temporal_v2_2026-12-08.json) conserva parámetros, huella del
+dataset, matrices de confusión y los intervalos. La comparación con la tarjeta anterior requiere un conjunto y una
+política de etiquetas comunes. La versión pública conserva la publicación histórica y distingue las estimaciones
+pendientes de reevaluación de cartera.

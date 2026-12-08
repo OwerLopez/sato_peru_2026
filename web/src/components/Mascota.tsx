@@ -96,7 +96,6 @@ export function Mascota() {
   })
   const estado = useEstadoAsistente()
   const [abierto, setAbierto] = useState(false)
-  const [saludo, setSaludo] = useState(false)
   const [pregunta, setPregunta] = useState('')
   const [turnos, setTurnos] = useState<Turno[]>([])
   const lista = useRef<HTMLDivElement>(null)
@@ -122,25 +121,11 @@ export function Mascota() {
     return () => window.removeEventListener('scroll', alDesplazar)
   }, [])
 
-  // saludo una vez por sesión, unos segundos después de entrar (no interrumpe la lectura inicial)
-  useEffect(() => {
-    if (sessionStorage.getItem('quipu:saludo')) return
-    const t = setTimeout(() => {
-      setSaludo(true)
-      sessionStorage.setItem('quipu:saludo', '1')
-    }, 4000)
-    return () => clearTimeout(t)
-  }, [])
-  useEffect(() => {
-    if (!saludo) return
-    const t = setTimeout(() => setSaludo(false), 9000)
-    return () => clearTimeout(t)
-  }, [saludo])
   useEffect(() => {
     if (abierto) entrada.current?.focus()
   }, [abierto])
   useEffect(() => {
-    lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: 'smooth' })
+    lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [turnos])
 
   const m = useMutation({
@@ -279,29 +264,10 @@ export function Mascota() {
           </form>
         </section>
       )}
-      {saludo && !abierto && !compacto && (
-        <div className="quipu-burbuja absolute right-1 bottom-16 w-60 sm:right-2 sm:bottom-20 sm:w-64 rounded-2xl rounded-br-sm bg-white p-3 text-sm text-slate-800 shadow-xl ring-1 ring-slate-200">
-          <button type="button" className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded text-slate-500 hover:bg-slate-100" onClick={() => setSaludo(false)} aria-label="Cerrar saludo">
-            <X className="size-3.5" />
-          </button>
-          {contexto ? (
-            <>
-              Puedo explicarte <strong>por qué esta obra tiene su nivel de riesgo</strong> y qué exige la norma.
-            </>
-          ) : (
-            <>
-              Soy <strong>Quipu</strong>. ¿Dudas sobre plazos, valorizaciones o penalidades? Pregúntame: respondo citando la ley.
-            </>
-          )}
-        </div>
-      )}
       <button
         ref={boton}
         type="button"
-        onClick={() => {
-          setSaludo(false)
-          setAbierto((v) => !v)
-        }}
+        onClick={() => setAbierto((v) => !v)}
         aria-expanded={abierto}
         aria-controls={abierto ? idPanel : undefined}
         aria-label={abierto ? 'Cerrar a Quipu, el asistente normativo' : 'Abrir a Quipu, el asistente normativo'}
@@ -310,7 +276,6 @@ export function Mascota() {
         }`}
       >
         <QuipuSvg className={`translate-y-0.5 transition-[width,height] duration-200 ${compacto ? 'size-9 sm:size-10' : 'size-11 sm:size-14'}`} />
-        {!abierto && turnos.length === 0 && <span className="absolute -top-0.5 -right-0.5 size-3.5 rounded-full bg-senal ring-2 ring-white" aria-hidden />}
       </button>
     </div>
   )

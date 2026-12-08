@@ -29,19 +29,24 @@ def listar(departamento: str | None = None, provincia: str | None = None, tipo_o
     items = db.rows(f"""select c.codigo_infobras, c.nombre, c.departamento, c.provincia, c.distrito, c.tipo_obra, c.modalidad, c.costo,
                                c.estado_operativo, c.fecha_inicio, c.fin_programado, c.fin_real, c.sobreplazo, c.retraso_significativo, c.entidad,
                                c.cuaderno_id, lr.modelo, lr.fecha_corte, lr.score, lr.nivel
-                        from cartera_obra c {LAST} {where} order by {order} limit :lim offset :off""",
+                        from cartera_obra c {LAST} {where} order by {order}, c.codigo_infobras limit :lim offset :off""",
                     **p, lim=tamanio, off=(pagina - 1) * tamanio)
-    return {"total": total, "pagina": pagina, "items": items}
+    card = (db.one("select valor from configuracion where clave = 'modelo_cartera'") or {}).get("valor") or {}
+    return {"total": total, "pagina": pagina, "items": items, "corte_observacion": card.get("obs_end"),
+            "version_temporal": card.get("version_temporal")}
 
 
 @router.get("/mapa")
 @cacheado
-def mapa(departamento: str | None = None, estado: Literal["ACTIVA", "CONSUMADO"] = "ACTIVA"):
+def mapa(departamento: str | None = None, estado: Literal["ACTIVA", "CONSUMADO"] = "ACTIVA",
+         nivel: Literal["ALTO", "MEDIO", "BAJO"] | None = None):
     return db.rows(f"""select c.codigo_infobras, c.nombre, c.departamento, c.provincia, c.tipo_obra, c.costo, c.latitud, c.longitud,
                               lr.score, lr.nivel, lr.modelo
                        from cartera_obra c {LAST}
-                       where c.estado_operativo = :est and c.latitud is not null and (cast(:dep as text) is null or c.departamento = :dep)""",
-                   est=estado, dep=departamento)
+                       where c.estado_operativo = :est and c.latitud between -18.6 and 0.1 and c.longitud between -81.5 and -68.5
+                         and (cast(:dep as text) is null or c.departamento = :dep)
+                         and (cast(:nivel as text) is null or lr.nivel = :nivel)""",
+                   est=estado, dep=departamento, nivel=nivel)
 
 
 @router.get("/{codigo}")
@@ -67,4 +72,6 @@ def detalle(codigo: str):
     if c["cui"]:
         enlaces.append({"fuente": "MEF - Seguimiento de inversiones (SSI)", "url": f"https://ofi5.mef.gob.pe/ssi/Ssi/Index?codigo={c['cui']}&tipo=2"})
     return {"obra": c, "riesgos": riesgos, "explicaciones": expl, "siaf_mensual": siaf, "infobras": ib, "contraloria_paralizada": par,
-            "enlaces": enlaces, "umbrales": card.get("umbrales") if card else None}
+            "enlaces": enlaces, "umbrales": card.get("umbrales") if card else None,
+            "corte_observacion": card.get("obs_end") if card else None,
+            "version_temporal": card.get("version_temporal") if card else None}

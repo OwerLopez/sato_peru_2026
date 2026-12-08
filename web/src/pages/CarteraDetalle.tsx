@@ -27,6 +27,8 @@ interface Umbral {
   tasa_por_nivel_test: Record<string, { filas: number; tasa_retraso_observada: number }>
 }
 interface Detalle {
+  corte_observacion?: string | null
+  version_temporal?: number | null
   obra: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   riesgos: Riesgo[]
   explicaciones: Record<string, Factor[]>
@@ -71,6 +73,12 @@ export default function CarteraDetalle() {
   const tasaNivel = actual && u ? u.tasa_por_nivel_test[actual.nivel]?.tasa_retraso_observada : undefined
   return (
     <div className="space-y-5">
+      {d.corte_observacion && (
+        <p className="tarjeta p-4 text-sm text-slate-700">
+          Corte de INFOBRAS: {fmtFecha(d.corte_observacion)}.
+          {!d.version_temporal && ' Las probabilidades corresponden a un modelo histórico pendiente de reevaluación temporal.'}
+        </p>
+      )}
       <div>
         <Migas items={[{ a: '/cartera', l: 'Cartera nacional' }, { l: 'Ficha de la obra' }]} />
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">

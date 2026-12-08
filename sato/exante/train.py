@@ -38,6 +38,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
 from sato.config import ARTIFACTS, FEATURES
+from sato.exante.dataset import VERSION_TEMPORAL, corte_dataset, huella
 from sato.models.evaluate import cluster_bootstrap, point_metrics, precision_at_k, threshold_for_fbeta
 
 log = logging.getLogger(__name__)
@@ -65,9 +66,9 @@ def load(target: str = "y_30") -> tuple[pd.DataFrame, list[str], list[str]]:
 def splits(d: pd.DataFrame):
     s = d["fecha_de_inicio_de_obra"]
     test = (s >= TEST_START) & (s <= TEST_END)
-    trainval = d["known"] < TEST_START
+    trainval = (s < TEST_START) & (d["known"] < TEST_START)
     valid = trainval & (s >= VALID_START)
-    train = trainval & (d["known"] < VALID_START)
+    train = trainval & (s < VALID_START) & (d["known"] < VALID_START)
     return train, valid, trainval, test
 
 
@@ -139,6 +140,7 @@ def fit_select(name, feats, cats, Xtr, ytr, Xva, yva):
 def run(target: str = "y_30", models=("regla", "logreg", "rf", "lgbm", "xgb"), with_text: bool = True, out: Path = OUT, tag: str = "") -> dict:
     t0 = time.time()
     out.mkdir(parents=True, exist_ok=True)
+    dataset_sha256 = huella(FEATURES / "exante_dataset.parquet")
     d, feats, cats = load(target)
     train, valid, trainval, test = splits(d)
     groups = d["codigo_entidad"].fillna("NA")
@@ -156,15 +158,17 @@ def run(target: str = "y_30", models=("regla", "logreg", "rf", "lgbm", "xgb"), w
         return X[feats]
 
     Xs, Xf = (X_("_txt_sel"), X_("_txt_fin")) if with_text else (d[feats], d[feats])
-    res = {"target": target, "with_text": with_text, "n_features": len(feats), "features": feats,
+    res = {"version_temporal": VERSION_TEMPORAL, "dataset_sha256": dataset_sha256, "corte_observacion": str(corte_dataset(d).date()), "target": target, "with_text": with_text, "n_features": len(feats), "features": feats,
            "periodos": {k: [str(d.loc[m, "fecha_de_inicio_de_obra"].min().date()), str(d.loc[m, "fecha_de_inicio_de_obra"].max().date()),
                             int(m.sum()), float(d.loc[m, "y"].mean())] for k, m in (("train", train), ("valid", valid), ("test", test))},
            "modelos": {}}
+    if dataset_sha256 != huella(FEATURES / "exante_dataset.parquet"):
+        raise ValueError("El dataset ex-ante cambió durante la lectura")
     preds = d.loc[test, ["codigo_infobras", "departamento", "y", "codigo_entidad"]].copy()
     for name in models:
         if name == "regla":
-            s_va = d.loc[valid, "hist_entidad_tasa_retraso"].fillna(d["y"].mean()).to_numpy()
-            s_te = d.loc[test, "hist_entidad_tasa_retraso"].fillna(d["y"].mean()).to_numpy()
+            s_va = d.loc[valid, "hist_entidad_tasa_retraso"].fillna(d.loc[train, "y"].mean()).to_numpy()
+            s_te = d.loc[test, "hist_entidad_tasa_retraso"].fillna(d.loc[trainval, "y"].mean()).to_numpy()
             p, final = {}, None
         else:
             _, p, s_va = fit_select(name, feats, cats, Xs[train], y[train], Xs[valid], y[valid])

@@ -4,16 +4,20 @@ Verifican las reglas que deciden la etiqueta, el historial sin fuga temporal, la
 la aditividad de TreeSHAP y los extractos de evidencia. No requieren datos descargados ni base de datos.
 """
 
+import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from sato.exante import dataset, serving, train
+from sato.exante import dataset, seguimiento, serving, train
 from sato.serving import release
+from sato.serving.load_db import meses_sin_asientos, validar_release
 
 T = pd.Timestamp
+CORTE = T("2026-03-31")
 
 
 def _obra(inicio, plazo, fin_real=None, avance=None, paralizada=False, f_par=None, estado="En Ejecución"):
@@ -30,38 +34,39 @@ def test_etiqueta_fin_real_dentro_y_fuera_del_limite():
     # plazo 100 dias -> limite = inicio + 130 dias = 2020-05-10 para inicio 2020-01-01
     d = pd.DataFrame([_obra("2020-01-01", 100, fin_real="2020-05-10"),   # justo en el limite -> 0
                       _obra("2020-01-01", 100, fin_real="2020-05-11")])  # un dia despues -> 1
-    y, known = dataset.label(d, 0.30)
+    y, known = dataset.label(d, 0.30, CORTE)
     assert y.tolist() == [0, 1]
     assert known.iloc[0] == T("2020-05-10")  # y=0: se conoce al terminar
-    assert known.iloc[1] == T("2020-05-10")  # y=1: se conoce al vencer el limite, no al terminar
+    assert known.iloc[1] == T("2020-05-11")  # la evidencia disponible es la fecha registrada de fin
 
 
 def test_etiqueta_sin_fin_real_requiere_evidencia():
     d = pd.DataFrame([
         _obra("2020-01-01", 100, avance="2021-01-01"),                         # avance registrado despues del limite -> 1
-        _obra("2020-01-01", 100, paralizada=True, f_par="2020-03-01"),         # paralizada antes del limite -> 1
+        _obra("2020-01-01", 100, paralizada=True, f_par="2020-03-01"),         # paralizada antes del limite -> evidencia insuficiente
         _obra("2020-01-01", 100, avance="2020-02-01"),                         # sin evidencia -> excluida (NaN)
         _obra("2020-01-01", 100, paralizada=True, f_par="2020-12-01"),         # paralizada despues del limite -> sin evidencia
     ])
-    y, known = dataset.label(d, 0.30)
-    assert y.iloc[0] == 1 and y.iloc[1] == 1
+    y, known = dataset.label(d, 0.30, CORTE)
+    assert y.iloc[0] == 1 and np.isnan(y.iloc[1])
+    assert known.iloc[0] == T("2021-01-01") and pd.isna(known.iloc[1])
     assert np.isnan(y.iloc[2]) and np.isnan(y.iloc[3])
     assert pd.isna(known.iloc[2]) and pd.isna(known.iloc[3])
 
 
 def test_etiqueta_positiva_solo_si_el_limite_vencio_en_la_ventana_observable():
     # limite despues de OBS_END: no se puede afirmar retraso aunque haya avance posterior
-    ini = (dataset.OBS_END - pd.Timedelta(days=50)).strftime("%Y-%m-%d")
-    d = pd.DataFrame([_obra(ini, 100, avance=(dataset.OBS_END + pd.Timedelta(days=200)).strftime("%Y-%m-%d"))])
-    y, known = dataset.label(d, 0.30)
+    ini = (CORTE - pd.Timedelta(days=50)).strftime("%Y-%m-%d")
+    d = pd.DataFrame([_obra(ini, 100, avance=(CORTE + pd.Timedelta(days=200)).strftime("%Y-%m-%d"))])
+    y, known = dataset.label(d, 0.30, CORTE)
     assert np.isnan(y.iloc[0]) and pd.isna(known.iloc[0])
 
 
 @pytest.mark.parametrize("umbral", dataset.UMBRALES)
 def test_etiqueta_monotona_en_el_umbral(umbral):
     d = pd.DataFrame([_obra("2019-01-01", 200, fin_real=f) for f in ("2019-07-01", "2019-09-01", "2020-01-01", "2020-06-01")])
-    y_bajo, _ = dataset.label(d, 0.10)
-    y, _ = dataset.label(d, umbral)
+    y_bajo, _ = dataset.label(d, 0.10, CORTE)
+    y, _ = dataset.label(d, umbral, CORTE)
     assert (y <= y_bajo).all()  # un umbral mas exigente nunca convierte un 0 en 1
 
 
@@ -81,10 +86,10 @@ def test_historial_usa_solo_resultados_conocidos_antes_del_inicio():
     h = dataset._history(d, "ent", "hist_ent")
     assert h["hist_ent_obras_previas"].tolist() == [0, 1, 2]
     assert h["hist_ent_resultados_previos"].tolist() == [0, 0, 1]
-    base = d["_y"].mean()
-    prior = dataset.PRIOR_N
-    assert h["hist_ent_tasa_retraso"].iloc[1] == pytest.approx(base)  # sin resultados previos: tasa base
-    assert h["hist_ent_tasa_retraso"].iloc[2] == pytest.approx((1 + prior * base) / (1 + prior))
+    assert pd.isna(h["hist_ent_tasa_retraso"].iloc[1])
+    assert h["hist_ent_tasa_retraso"].iloc[2] == pytest.approx(1.0)
+    d.loc[1, "_y"] = 1
+    pd.testing.assert_series_equal(h["hist_ent_tasa_retraso"], dataset._history(d, "ent", "hist_ent")["hist_ent_tasa_retraso"])
     assert h["hist_ent_sobreplazo_mediano"].iloc[2] == pytest.approx(0.5)
     # en curso al inicio de la 3a: la 1a ya termino (2019-01-15); la 2a sigue (fin programado 2019-06-01)
     assert h["hist_ent_en_curso"].tolist() == [0, 1, 1]
@@ -118,9 +123,9 @@ def test_normalizacion_de_texto():
 # ---------------------------------------------------------------- estado operativo de la cartera
 
 def test_estado_operativo():
-    reciente = (serving.OBS_END - pd.DateOffset(months=2)).strftime("%Y-%m-%d")
-    antiguo = (serving.OBS_END - pd.DateOffset(months=20)).strftime("%Y-%m-%d")
-    hace_poco = (serving.OBS_END - pd.DateOffset(months=3)).strftime("%Y-%m-%d")
+    reciente = (CORTE - pd.DateOffset(months=2)).strftime("%Y-%m-%d")
+    antiguo = (CORTE - pd.DateOffset(months=20)).strftime("%Y-%m-%d")
+    hace_poco = (CORTE - pd.DateOffset(months=3)).strftime("%Y-%m-%d")
     d = pd.DataFrame([
         _obra("2020-01-01", 100, fin_real="2020-04-01", estado="Finalizada"),
         _obra("2020-01-01", 100, avance=reciente),                                  # limite vencido -> CONSUMADO
@@ -129,7 +134,7 @@ def test_estado_operativo():
         _obra(hace_poco, 365, avance=reciente, estado="Paralizada"),                # paralizada reciente -> ACTIVA
         _obra("2023-01-01", 365, avance=reciente, estado="Sin Ejecución"),
     ])
-    assert serving.estado_operativo(d).tolist() == ["FINALIZADA", "CONSUMADO", "ACTIVA", "DESACTUALIZADA", "ACTIVA", "OTRO"]
+    assert serving.estado_operativo(d, CORTE).tolist() == ["FINALIZADA", "CONSUMADO", "ACTIVA", "DESACTUALIZADA", "ACTIVA", "OTRO"]
 
 
 # ---------------------------------------------------------------- TreeSHAP y evidencia del modelo publicado
@@ -155,3 +160,53 @@ def test_extractos_de_evidencia():
     s = release._snip_match(txt, re.compile("atraso", re.I), n=20)
     assert "ATRASO" in s and s.startswith("...") and s.endswith("...") and len(s) < 80
     assert release._snip_match("sin coincidencia", re.compile("zzz"), n=5) == "sin coinci"  # sin coincidencia: primeros 2n
+
+
+
+def test_corte_observado_se_deriva_del_snapshot_real():
+    d = pd.DataFrame({"fecha_consulta": [T("2026-12-08")] * 3,
+                      "fecha_de_registro_de_avance": [T("2026-11-30"), T("2099-12-31"), pd.NaT]})
+    assert dataset.corte_observado(d) == T("2026-11-30")
+    d.loc[2, "fecha_consulta"] = T("2026-11-08")
+    with pytest.raises(ValueError, match="una sola fecha"):
+        dataset.corte_observado(d)
+
+
+
+def test_compuerta_de_release_detecta_horizonte_abierto_y_dominios_invalidos():
+    carpeta = Path(__file__).resolve().parents[1] / "artifacts" / "release"
+    card = json.loads((carpeta / "modelo_card.json").read_text(encoding="utf-8"))
+    p = pd.read_parquet(carpeta / "predicciones.parquet")
+    assert validar_release(p, card, carpeta) == []
+    fila = p[p["tipo"].eq("vigente")].index[0]
+    p.loc[fila, ["score", "y_observado"]] = [2.0, 1.0]
+    fallas = validar_release(p, {**card, "sha256": "incorrecto"}, carpeta)
+    assert any("SHA-256" in f for f in fallas)
+    assert any("fuera de [0, 1]" in f for f in fallas)
+    assert any("horizonte incompleto" in f for f in fallas)
+
+
+
+def test_cobertura_mensual_no_se_confunde_con_ultimo_registro():
+    fechas = pd.Series(["2026-08-31", "2026-10-01", "2026-11-30", None])
+    assert meses_sin_asientos(fechas, "2026-10-31", ventana=3) == ["2026-09"]
+
+
+
+def test_panel_mensual_conserva_fines_de_mes_y_gasto_previo(tmp_path, monkeypatch):
+    monkeypatch.setattr(seguimiento, "FEATURES", tmp_path)
+    monkeypatch.setattr(seguimiento, "STAGING", tmp_path)
+    pd.DataFrame([{
+        "codigo_infobras": "obra", "codigo_unico_de_inversion": "cui",
+        "fecha_de_inicio_de_obra": T("2024-01-31"), "fin_prog": T("2024-10-01"),
+        "fecha_de_finalizacion_real": pd.Series([pd.NaT], dtype="datetime64[ns]").iloc[0],
+        "plazo_de_ejecucion_en_dias": 244, "costo_de_obra_en_soles_segun_et_en_soles": 1000,
+        "y_30": np.nan, "corte_observacion": T("2024-05-31"),
+    }]).to_parquet(tmp_path / "exante_dataset.parquet", index=False)
+    (tmp_path / "siaf").mkdir()
+    pd.DataFrame({"cui": ["cui"] * 4, "anio": [2024] * 4, "mes": [0, 1, 2, 6],
+                  "monto_devengado": [0, 100, 150, 900], "monto_pia": [2000, 0, 0, 0]}).to_parquet(tmp_path / "siaf" / "2024.parquet")
+    panel = seguimiento.panel_for().sort_values("T")
+    assert panel["T"].dt.strftime("%Y-%m-%d").tolist() == ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30", "2024-05-31"]
+    assert panel["sg_dev_acum_costo"].iloc[1] == pytest.approx(0.1)
+    assert panel["sg_dev_acum_costo"].iloc[-1] == pytest.approx(0.25)

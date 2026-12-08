@@ -95,17 +95,17 @@ def release():
 
 
 def cartera():
-    from sato.exante import dataset, seguimiento, serving
+    from sato.exante import serving
 
-    dataset.build()
-    seguimiento.build_panel()
     serving.build()
 
 
 def cartera_experimentos():
-    from sato.exante import seguimiento, train
+    from sato.exante import dataset, seguimiento, train
 
-    train.run("y_30")
+    dataset.build()
+    seguimiento.build_panel()
+    train.run("y_30", models=("regla", "lgbm"))
     seguimiento.run()
 
 

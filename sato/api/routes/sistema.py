@@ -7,6 +7,7 @@ import re
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -98,11 +99,15 @@ def _estado() -> dict:
     latido = db.one("select ts, detalle from servicio_latido where servicio = 'worker'")
     cal = (db.one("select valor from configuracion where clave = 'calidad_datos'") or {}).get("valor") or {}
     mon = (db.one("select valor from configuracion where clave = 'monitoreo_modelo'") or {}).get("valor") or {}
-    hoy = dt.date.today()
+    hoy = dt.datetime.now(ZoneInfo("America/Lima")).date()
 
     if not modelo:
         motivos.append({"nivel": "CRITICO", "componente": "modelo", "texto": "No hay un modelo activo: la base no tiene datos cargados."})
     dias = (hoy - corte["fecha_corte"]).days if corte else None
+    if modelo and corte and dias > modelo["horizonte_dias"]:
+        fin = corte["fecha_corte"] + dt.timedelta(days=modelo["horizonte_dias"])
+        motivos.append({"nivel": "AVISO", "componente": "modelo",
+                        "texto": f"La ventana de las alertas del cuaderno terminó el {fin:%d/%m/%Y}. El corte se conserva para consulta histórica."})
     if dias is not None and dias > DIAS_DATOS_VIGENTES:
         motivos.append({"nivel": "INFO", "componente": "datos", "texto": f"Datos al corte del {corte['fecha_corte']:%d/%m/%Y} (hace {dias} días). Esta versión se publica por cortes; el próximo corte aún no se ha cargado."})
     if carga_ult and carga_ult["estado"] in ("RECHAZADA", "ERROR") and (not carga_ok or carga_ult["id"] > carga_ok["id"]):

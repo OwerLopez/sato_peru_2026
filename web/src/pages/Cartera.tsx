@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ArrowRight, CalendarDays } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, ESTADO_OP, fmtFecha, fmtMillones, fmtNum, fmtPct, nombreObra, qs, titulo, useFiltros, type Nivel } from '../api'
 import { useAmbito } from '../ambito'
@@ -43,7 +44,7 @@ export default function Cartera() {
   const { valores: f, pagina, set, limpiar, activos } = useFiltrosUrl(DEF)
   const filtros = useFiltros()
   const params = { ...f, departamento, pagina, tamanio: TAM }
-  const r = useQuery({ queryKey: ['cartera', params], queryFn: () => api<{ total: number; items: Item[] }>(`/cartera${qs(params)}`), placeholderData: (p) => p })
+  const r = useQuery({ queryKey: ['cartera', params], queryFn: () => api<{ total: number; items: Item[]; corte_observacion?: string | null; version_temporal?: number | null }>(`/cartera${qs(params)}`), placeholderData: (p) => p })
   const base = { ...params, nivel: '', pagina: 1, tamanio: 1 }
   const contar = (nivel: Nivel | '') => api<{ total: number }>(`/cartera${qs({ ...base, nivel })}`).then((x) => x.total)
   const activa = f.estado === 'ACTIVA'
@@ -56,16 +57,30 @@ export default function Cartera() {
         titulo="Cartera nacional de obras"
         descripcion={
           <>
-            Obras públicas registradas en INFOBRAS <InfoTip termino="cartera" className="align-[-2px]" /> de todas las modalidades y sectores. Para cada obra en ejecución se estima la
-            probabilidad de terminar con retraso significativo <InfoTip termino="retraso_significativo" className="align-[-2px]" />, al inicio y luego cada mes con la ejecución del gasto
-            (SIAF).
+            Consulte obras registradas en INFOBRAS <InfoTip termino="cartera" className="align-[-2px]" /> y su probabilidad estimada de terminar con retraso significativo <InfoTip termino="retraso_significativo" className="align-[-2px]" />.
           </>
         }
       />
+      {r.data?.corte_observacion && (
+        <aside aria-label="Corte de INFOBRAS" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-marca-600 bg-white px-4 py-3">
+          <div className="flex items-start gap-3">
+            <CalendarDays className="mt-0.5 size-5 shrink-0 text-marca-700" aria-hidden />
+            <div>
+              <p className="font-semibold text-tinta">Corte del {fmtFecha(r.data.corte_observacion)}</p>
+              <p className="mt-0.5 text-sm text-slate-700">
+                {r.data.version_temporal ? 'El estado y los riesgos corresponden a la fecha de corte.' : 'Estimaciones históricas. La reevaluación del seguimiento sigue pendiente.'}
+              </p>
+            </div>
+          </div>
+          <Link to="/laboratorio?tab=cartera" className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-marca-800 underline underline-offset-4">
+            Ver validación de cartera <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </aside>
+      )}
       <ResumenNiveles contar={contar} clave={['cartera', base]} valor={f.nivel} onChange={(n) => set({ nivel: n || null })} />
       <section className="tarjeta overflow-hidden">
         <BarraFiltros busqueda={f.q} onBuscar={(q) => set({ q })} placeholder="Obra, entidad, CUI o código INFOBRAS">
-          <SelectFiltro etiqueta="Situación" valor={f.estado} onChange={(v) => set({ estado: v })} todos="Todas" opciones={Object.entries(ESTADO_OP).filter(([k]) => k !== 'OTRO').map(([v, l]) => ({ v, l }))} />
+          <SelectFiltro etiqueta="Estado al corte" valor={f.estado} onChange={(v) => set({ estado: v })} todos="Todas" opciones={Object.entries(ESTADO_OP).filter(([k]) => k !== 'OTRO').map(([v, l]) => ({ v, l }))} />
           <SelectFiltro etiqueta="Tipo de obra" valor={f.tipo_obra} onChange={(v) => set({ tipo_obra: v })} opciones={(filtros.data?.tipos_obra ?? []).map((t) => ({ v: t, l: t }))} />
           <SelectFiltro etiqueta="Modalidad" valor={f.modalidad} onChange={(v) => set({ modalidad: v })} todos="Todas" opciones={(filtros.data?.modalidades ?? []).map((t) => ({ v: t, l: t }))} />
           <SelectFiltro etiqueta="Ordenar por" valor={f.orden} onChange={(v) => set({ orden: v })} todos={null} opciones={Object.entries(ORDEN).map(([v, l]) => ({ v, l }))} />

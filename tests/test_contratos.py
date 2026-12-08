@@ -155,3 +155,31 @@ def test_provincias_por_departamento_coinciden_con_la_validacion_de_suscripcione
     # toda provincia ofrecida por la interfaz es aceptada por la API
     assert api_client.post("/api/v1/suscripciones", json={"email": email, "departamento": "AREQUIPA", "provincia": provs[-1]}).status_code == 202
     assert api_client.get("/api/v1/ambitos/NO-EXISTE/provincias").json() == []
+
+
+
+def test_panorama_y_listados_concilian_corte_horizonte_y_riesgo_alto(api_client):
+    ready = api_client.get("/api/ready").json()
+    resumen = api_client.get("/api/v1/resumen").json()
+    estado = api_client.get("/api/v1/sistema/estado").json()
+    cuaderno = api_client.get("/api/v1/obras", params={"solo_vigentes": True, "nivel": "ALTO", "tamanio": 1}).json()
+    cartera = api_client.get("/api/v1/cartera", params={"estado": "ACTIVA", "nivel": "ALTO", "tamanio": 1}).json()
+
+    assert ready["corte_datos"] == resumen["fecha_corte_cuaderno"] == cuaderno["fecha_corte"] == estado["datos"]["fecha_corte"]
+    assert resumen["horizonte_dias_cuaderno"] == cuaderno["horizonte_dias"] == estado["modelo"]["horizonte_dias"]
+    assert cuaderno["total"] == resumen["cuaderno"]["alto"]
+    assert cartera["total"] == resumen["cartera"]["alto"]
+    assert cartera["corte_observacion"] == resumen["fecha_corte_cartera"]
+
+
+
+@pytest.mark.parametrize(("ruta", "clave"), [("obras", "cuaderno_id"), ("cartera", "codigo_infobras")])
+def test_mapa_territorial_respeta_ambito_y_nivel(api_client, ruta, clave):
+    filtros = {"departamento": "AREQUIPA", "nivel": "ALTO"}
+    respuesta = api_client.get(f"/api/v1/{ruta}/mapa", params=filtros)
+    respuesta.raise_for_status()
+    puntos = respuesta.json()
+    assert puntos
+    assert len({p[clave] for p in puntos}) == len(puntos)
+    assert all(p["departamento"] == "AREQUIPA" and p["nivel"] == "ALTO" for p in puntos)
+    assert all(-81.5 <= p["longitud"] <= -68.5 and -18.6 <= p["latitud"] <= 0.1 for p in puntos)

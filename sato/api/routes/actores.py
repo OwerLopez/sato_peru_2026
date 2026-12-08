@@ -72,15 +72,15 @@ def evaluar(entidad: str, contratista: str):
     pe, pk = _perfil("entidad", e), _perfil("contratista", k)
     if not pe or not pk:
         raise HTTPException(404, "No se encontró la entidad o la contratista")
+    total = db.one("""select count(*) obras, count(retraso_significativo) con_resultado,
+                              coalesce(sum(retraso_significativo), 0) retrasos
+                       from cartera_obra where codigo_entidad = :e and ruc_ejecucion = :k""", e=e, k=k)
     comunes = db.rows("""select c.codigo_infobras, c.nombre, c.departamento, c.estado_operativo, c.fecha_inicio, c.fin_real,
                                 c.sobreplazo, c.retraso_significativo, c.costo, lr.nivel, lr.score
                          from cartera_obra c left join cartera_riesgo_vigente lr on lr.codigo_infobras = c.codigo_infobras
-                         where c.codigo_entidad = :e and c.ruc_ejecucion = :k order by c.fecha_inicio desc nulls last limit 100""",
+                         where c.codigo_entidad = :e and c.ruc_ejecucion = :k order by c.fecha_inicio desc nulls last, c.codigo_infobras limit 100""",
                       e=e, k=k)
-    con = [c for c in comunes if c["retraso_significativo"] is not None]
-    return {"entidad": pe, "contratista": pk, "obras_en_comun": comunes,
-            "historial_comun": {"obras": len(comunes), "con_resultado": len(con),
-                                "retrasos": sum(c["retraso_significativo"] for c in con)}}
+    return {"entidad": pe, "contratista": pk, "obras_en_comun": comunes, "historial_comun": total}
 
 
 @router.get("/{tipo}/{clave}")

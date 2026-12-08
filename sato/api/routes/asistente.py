@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from functools import lru_cache
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from sato.api import db
+from sato.api.cache import version_datos
 from sato.api.security import audit, client_ip
 from sato.api.settings import get_settings
 
@@ -50,8 +52,9 @@ def _evaluacion_publicada() -> dict:
     from sato.config import ARTIFACTS
 
     out = {}
-    for nombre in ("evaluacion_recuperacion", "evaluacion_respuestas_prueba"):
-        p = ARTIFACTS / "rag" / f"{nombre}.json"
+    for nombre, archivo in (("evaluacion_recuperacion", "evaluacion_recuperacion"),
+                            ("evaluacion_respuestas_prueba", "evaluacion_respuestas_prueba_nube")):
+        p = ARTIFACTS / "rag" / f"{archivo}.json"
         if p.exists():
             out[nombre] = json.loads(p.read_text(encoding="utf-8"))
     return out
@@ -80,13 +83,22 @@ async def estado():
 
 
 # ------------------------------------------------------------------------------------------------ proveedor Gemini
+@lru_cache(maxsize=1)
+def _huella_corpus() -> str:
+    from sato.rag.nube import CORPUS
+
+    with CORPUS.open("rb") as archivo:
+        return hashlib.file_digest(archivo, "sha256").hexdigest()
+
+
 def _clave_cache(c: Consulta) -> str:
     s = get_settings()
     ultimo = None
     if c.cuaderno_id:
         r = db.one("select ultimo_asiento from obra where cuaderno_id = :id", id=str(c.cuaderno_id))
         ultimo = str(r["ultimo_asiento"]) if r else None
-    base = json.dumps([" ".join(c.pregunta.lower().split()), c.modo, c.regimen, str(c.cuaderno_id or ""), ultimo, s.gemini_modelo])
+    base = json.dumps([" ".join(c.pregunta.lower().split()), c.modo, c.regimen, str(c.cuaderno_id or ""), ultimo,
+                       s.gemini_modelo, _huella_corpus(), version_datos() if c.cuaderno_id else None])
     return hashlib.sha256(base.encode()).hexdigest()
 
 

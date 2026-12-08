@@ -18,6 +18,7 @@ SATO_CARGA_FORZAR=1 acepta una caida de filas revisada manualmente (queda regist
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -83,6 +84,66 @@ def validar_entradas(frames: dict[str, pd.DataFrame | None]) -> list[str]:
             if n := int(df[clave].dropna().duplicated().sum()):
                 fallas.append(f"{nombre}: {n} valores repetidos de {clave}")
     return fallas
+
+
+# La ficha de modelo y los puntajes se validan antes de tocar PostgreSQL.
+def validar_release(predicciones: pd.DataFrame, card: dict, release: Path) -> list[str]:
+    """Comprueba el artefacto, la identidad temporal y los dominios de las predicciones."""
+    try:
+        corte = pd.Timestamp(card["fecha_corte_datos"])
+        entrenado = pd.Timestamp(card["entrenado_hasta"])
+        horizonte = card["horizonte_dias"]
+        if type(horizonte) is not int or not 0 < horizonte <= 3650 or pd.isna(corte) or pd.isna(entrenado):
+            raise ValueError("fechas u horizonte inválidos")
+        umbrales = float(card["umbral_vigilancia"]), float(card["umbral_alerta"])
+        if corte.tzinfo or entrenado.tzinfo or corte != corte.normalize() or entrenado != entrenado.normalize():
+            raise ValueError("la ficha debe declarar fechas sin hora ni zona")
+        if not 0 <= umbrales[0] <= umbrales[1] <= 1:
+            raise ValueError("umbrales inválidos")
+        dias = pd.Timedelta(days=horizonte)
+    except (KeyError, TypeError, ValueError, OverflowError) as e:
+        return [f"ficha de modelo inválida: {e}"]
+
+    fallas = []
+    ruta_modelo = release / "modelo_produccion.joblib"
+    if not ruta_modelo.is_file():
+        fallas.append("artefacto del modelo ausente")
+    else:
+        with ruta_modelo.open("rb") as archivo:
+            if hashlib.file_digest(archivo, "sha256").hexdigest() != card.get("sha256"):
+                fallas.append("SHA-256 del artefacto no coincide con la ficha")
+
+    fechas = pd.to_datetime(predicciones["T"], errors="coerce")
+    vigentes = predicciones["tipo"].eq("vigente")
+    historicas = predicciones["tipo"].eq("backtest")
+    if fechas.isna().any() or (fechas > corte).any() or not (vigentes | historicas).all():
+        fallas.append("fechas o tipos de predicción inválidos")
+    claves = predicciones[["cuaderno_id", "T"]].assign(T=fechas)
+    if claves.isna().any().any() or claves.duplicated().any():
+        fallas.append("identidad obra-corte nula o duplicada")
+    if not vigentes.any() or not fechas[vigentes].eq(corte).all() or (fechas[historicas] >= corte).any():
+        fallas.append("las predicciones del último corte no coinciden con la ficha")
+    if entrenado + dias > corte:
+        fallas.append("el entrenamiento incluye cortes cuyo horizonte no había terminado")
+    scores = pd.to_numeric(predicciones["score"], errors="coerce")
+    percentiles = pd.to_numeric(predicciones["percentil"], errors="coerce")
+    if not scores.between(0, 1).all() or not percentiles.between(0, 1).all():
+        fallas.append("probabilidades o percentiles fuera de [0, 1]")
+    esperado = np.select([scores >= umbrales[1], scores >= umbrales[0]], ["ALTO", "MEDIO"], "BAJO")
+    if not np.array_equal(predicciones["nivel"].fillna("").to_numpy(), esperado) or not predicciones["alerta"].eq(esperado == "ALTO").fillna(False).all():
+        fallas.append("niveles o alertas no coinciden con los umbrales publicados")
+    y = predicciones["y_observado"]
+    observadas = y.notna()
+    if not y[observadas].isin([0, 1]).all() or (observadas & (vigentes | (fechas + dias > corte))).any():
+        fallas.append("resultados observados inválidos o con horizonte incompleto")
+    return fallas
+
+
+def meses_sin_asientos(fechas: pd.Series, corte: str, ventana: int = 12) -> list[str]:
+    """Comprueba continuidad mensual nacional hasta el corte, aunque existan filas posteriores."""
+    esperados = pd.period_range(end=pd.Period(corte, freq="M"), periods=ventana, freq="M")
+    observados = pd.to_datetime(fechas, errors="coerce").dt.to_period("M").dropna()
+    return esperados.difference(observados).astype(str).tolist()
 
 
 def compuerta(previos: dict[str, int], nuevos: dict[str, int], max_caida: float) -> list[str]:
@@ -262,6 +323,18 @@ def _cargar(release: Path, cartera: Path, conc: dict, validacion: dict) -> dict[
     P_all = pd.read_parquet(release / "predicciones.parquet")
     validacion["entradas"] = validar_entradas({"cuaderno": cua, "mef_inversiones": mef, "infobras_obras": ib, "seace_contratos": seace,
                                                "predicciones": P_all, "cartera_obras": cart})
+    if not validacion["entradas"]:
+        validacion["entradas"] += validar_release(P_all, card, release)
+    if not validacion["entradas"]:
+        fechas = pd.read_parquet(CURATED / "asiento.parquet", columns=["fecha"])["fecha"]
+        faltantes = meses_sin_asientos(fechas, card["fecha_corte_datos"])
+        if faltantes:
+            validacion["entradas"].append("sin cobertura nacional de asientos en: " + ", ".join(faltantes))
+        periodos_archivos = pd.Series([p.stem.removeprefix("cod-asientos") for p in (RAW / "oece").glob("cod-asientos*.csv")], dtype="string")
+        fechas_archivos = pd.to_datetime(periodos_archivos, format="%Y%m", errors="coerce")
+        archivos_faltantes = meses_sin_asientos(fechas_archivos, card["fecha_corte_datos"])
+        if archivos_faltantes:
+            validacion["entradas"].append("sin archivo oficial de asientos en: " + ", ".join(archivos_faltantes))
     if validacion["entradas"]:
         raise CargaRechazada("entradas invalidas: " + "; ".join(validacion["entradas"]))
 

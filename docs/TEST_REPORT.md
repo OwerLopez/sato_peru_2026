@@ -58,3 +58,19 @@ la evaluación ciega, no en la suite unitaria, porque cargar el LLM no es viable
 * Ejecutar `tests/e2e` con la pila Docker actualizada (incluye la nueva pantalla del asistente).
 * Prueba de la selección de régimen normativo con una obra real de cada régimen (RF-09).
 * Subir la cobertura de `serving/release.py` (15 %) con un conjunto de datos reducido de prueba.
+
+
+## 5. Revalidación de la experiencia de supervisión
+
+El 8 de diciembre de 2026, la revisión de diseño, accesibilidad y microcopy de Claude guió los cambios en Panorama, alertas, cartera, contratación y el lanzador de Quipu.
+
+| Comprobación | Resultado |
+|---|---|
+| Backend con PostgreSQL local cargado | 188 aprobadas y 18 omitidas en la suite general. La reejecución de contratos con la nueva conciliación obtuvo 11 aprobadas. |
+| Frontend | 20 pruebas, lint y compilación aprobados. |
+| Navegación local en Edge con Playwright | 34 aprobadas. Incluye búsqueda, filtro geográfico a 320 px, menú móvil, recuperación de errores y restauración de foco. |
+| axe-core con reglas WCAG 2.1 AA | Sin infracciones detectadas en Panorama, alertas, cartera, contratación y Estado a 390 y 1440 px. El resultado cubre el análisis automatizado de esas vistas. |
+| Conciliación pública | Panorama y listados coinciden en fecha y horizonte de cuaderno y en las 190 alertas del cuaderno y 1 166 obras de cartera en riesgo alto. Verificados la ficha y el PDF. |
+| Artefacto publicado | 44 790 predicciones superaron los controles de integridad, horizonte, dominios y umbrales. |
+
+La verificación de interfaz y datos publicados cubre el corte existente. La prueba prospectiva y la verificación con lectores de pantalla siguen pendientes. OECE mantiene el faltante de julio de 2026 en el catálogo consultado de asientos. El archivo de INFOBRAS publicado el 8 de diciembre contiene avances hasta el 31 de marzo de 2026.

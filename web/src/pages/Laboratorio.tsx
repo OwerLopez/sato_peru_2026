@@ -13,6 +13,8 @@ import { DetalleTecnico, TablaPoliticas, type Modelo } from './Modelo'
 import { NIVEL_TEXTO } from '../lib/nivel'
 
 interface CardCartera {
+  obs_end?: string
+  version_temporal?: number
   umbrales: Record<string, { alto: number; medio: number; tasa_base_test: number; periodo_test_desde: string; tasa_por_nivel_test: Record<string, { filas: number; tasa_retraso_observada: number }> }>
   metricas_test: Record<string, Record<string, { arequipa: Record<string, number>; nacional: Record<string, number> }>>
   periodos: Record<string, Record<string, (string | number)[]>>
@@ -128,10 +130,16 @@ function ModelosCartera() {
   const c = q.data
   return (
     <div className="space-y-5">
+      {c.obs_end && (
+        <p className="tarjeta p-4 text-sm text-slate-700">
+          Corte evaluado: {fmtFecha(c.obs_end)}.
+          {!c.version_temporal && ' Este informe corresponde al modelo histórico de cartera pendiente de reevaluación temporal completa.'}
+        </p>
+      )}
       <Seccion titulo="Qué se predice" ayuda="retraso_significativo">
         <p className="text-sm leading-relaxed text-slate-700">
           Si la obra terminará después de su fecha programada original más un 30 % de su plazo. El resultado solo se asigna con evidencia (fecha real de fin o registros posteriores al límite). El
-          modelo <b>al inicio</b> usa solo lo conocido al empezar la obra, incluido el historial de la entidad, el ejecutor y la provincia. El modelo <b>de seguimiento</b> añade cada mes el avance
+          modelo <b>al inicio</b> usa atributos de inicio e historiales previos de la entidad, el ejecutor y la provincia. El modelo <b>de seguimiento</b> añade cada mes el avance
           del plazo y la ejecución del gasto (SIAF, con un mes de rezago).
         </p>
       </Seccion>
@@ -155,7 +163,7 @@ function ModelosCartera() {
                   </dt>
                   <dd className="num mt-1 text-xl font-semibold">{fmtDec(m.nacional.roc_auc, 3)}</dd>
                   <dd className="text-xs text-slate-500">
-                    {t === 'inicio' ? 'Regla del historial de la entidad' : 'Solo estimación al inicio'}: {fmtDec(base.nacional.roc_auc, 3)}
+                    {t === 'inicio' ? 'Regla del historial de la entidad' : 'Solo estimación al inicio'}: {fmtDec(base?.nacional.roc_auc, 3)}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-slate-50 p-3">
@@ -212,7 +220,7 @@ const NOMBRE_SECTOR: Record<string, string> = { SIN_CUI: 'Sin inversión enlazad
 function TablaSectores({ titulo: t, texto, b }: { titulo: string; texto: string; b: BloqueSector }) {
   return (
     <Seccion titulo={t} subtitulo={texto} sinRelleno ayuda="roc_auc">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla de métricas del modelo">
         <table className="tabla min-w-[760px]">
           <thead>
             <tr>
@@ -317,7 +325,7 @@ function Historicas() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla de métricas del modelo">
             <table className="tabla min-w-[720px]">
               <thead>
                 <tr>

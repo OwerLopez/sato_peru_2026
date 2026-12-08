@@ -1,5 +1,6 @@
+import { ventanaAlerta } from "../lib/ventana"
 import { useQuery } from '@tanstack/react-query'
-import { PanelRightOpen } from 'lucide-react'
+import { ArrowRight, CalendarDays, PanelRightOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ESTADOS, fmtFecha, fmtNum, nombreObra, qs, SECTOR, titulo, useFiltros, type Nivel, type ObraResumen } from '../api'
@@ -20,7 +21,8 @@ export default function Obras() {
   const filtros = useFiltros()
   const [sel, setSel] = useState<ObraResumen | null>(null)
   const params = { q: f.q, sector: f.sector, estado: f.vista === 'vigentes' ? '' : f.estado, nivel: f.nivel, orden: f.orden, solo_vigentes: f.vista === 'vigentes', departamento, pagina, tamanio: TAM }
-  const r = useQuery({ queryKey: ['obras', params], queryFn: () => api<{ total: number; items: ObraResumen[] }>(`/obras${qs(params)}`), placeholderData: (p) => p })
+  const r = useQuery({ queryKey: ['obras', params], queryFn: () => api<{ total: number; items: ObraResumen[]; fecha_corte?: string | null; horizonte_dias?: number | null }>(`/obras${qs(params)}`), placeholderData: (p) => p })
+  const ventana = ventanaAlerta(r.data?.fecha_corte, r.data?.horizonte_dias)
   const base = { ...params, nivel: '', pagina: 1, tamanio: 1 }
   const contar = (nivel: Nivel | '') => api<{ total: number }>(`/obras${qs({ ...base, nivel })}`).then((x) => x.total)
   const chips = activos
@@ -36,8 +38,7 @@ export default function Obras() {
         titulo="Alertas del cuaderno de obra digital"
         descripcion={
           <>
-            Contratos de obra con cuaderno de obra digital (OECE), integrados con Invierte.pe, SIAF, INFOBRAS y SEACE. Para cada obra en ejecución se estima la probabilidad de
-            registrar un atraso formal <InfoTip termino="atraso_formal" className="align-[-2px]" /> en los próximos 60 días.
+            Consulte la probabilidad estimada de atraso formal <InfoTip termino="atraso_formal" className="align-[-2px]" /> y abra la ficha de la obra para revisar su evidencia.
           </>
         }
         acciones={
@@ -46,12 +47,28 @@ export default function Obras() {
             valor={f.vista}
             onChange={(v) => set({ vista: v, estado: null })}
             opciones={[
-              { v: 'vigentes', l: 'En ejecución' },
-              { v: 'todas', l: 'Todas (incluye históricas)' },
+              { v: 'vigentes', l: 'Último corte' },
+              { v: 'todas', l: 'Todo el historial' },
             ]}
           />
         }
       />
+      {r.data && (
+        <aside aria-label="Vigencia del último corte" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-marca-600 bg-white px-4 py-3">
+          <div className="flex items-start gap-3">
+            <CalendarDays className="mt-0.5 size-5 shrink-0 text-marca-700" aria-hidden />
+            <div>
+              <p className="font-semibold text-tinta">{ventana ? (ventana.vigente ? 'Ventana de alerta abierta' : 'Consulta histórica') : 'Vigencia por confirmar'}</p>
+              <p className="mt-0.5 text-sm text-slate-700">
+                Corte {fmtFecha(r.data.fecha_corte)}{ventana && <> · Ventana hasta el {fmtFecha(ventana.hasta)}</>}.
+              </p>
+            </div>
+          </div>
+          <Link to="/sistema" className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-marca-800 underline underline-offset-4">
+            Ver estado de los datos <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </aside>
+      )}
       <ResumenNiveles contar={contar} clave={['obras', base]} valor={f.nivel} onChange={(n) => set({ nivel: n || null })} />
       <section className="tarjeta overflow-hidden">
         <BarraFiltros busqueda={f.q} onBuscar={(q) => set({ q })} placeholder="Nombre de la obra, entidad o CUI">
@@ -133,7 +150,7 @@ export default function Obras() {
                       <td className="whitespace-nowrap">
                         <NivelBadge nivel={o.nivel} score={o.score} compacto />
                         <div className="mt-1 text-xs text-slate-600">
-                          {o.fecha_corte ? `${o.tipo_prediccion === 'vigente' ? 'Vigente' : 'Histórica'} · ${fmtFecha(o.fecha_corte)}` : ''}
+                          {o.fecha_corte ? `${o.tipo_prediccion === 'vigente' ? (ventana?.vigente ? 'Ventana abierta' : 'Último corte') : 'Histórica'} · ${fmtFecha(o.fecha_corte)}` : ''}
                         </div>
                       </td>
                       <td className="whitespace-nowrap">

@@ -12,6 +12,9 @@ const AmbitoCtx = createContext<Ctx>({ departamento: null, setDepartamento: () =
 
 function leer(): string | null {
   try {
+    const solicitado = new URLSearchParams(window.location.search).get('ambito')
+    if (solicitado === 'PERU') return null
+    if (solicitado && /^[\p{L} _-]{1,60}$/u.test(solicitado)) return solicitado
     return localStorage.getItem('sato_ambito')
   } catch {
     return null
@@ -19,7 +22,7 @@ function leer(): string | null {
 }
 
 export function AmbitoProvider({ children }: { children: ReactNode }) {
-  const [departamento, set] = useState<string | null>(leer())
+  const [departamento, set] = useState<string | null>(leer)
   const q = useQuery({ queryKey: ['ambitos'], queryFn: () => api<{ departamento: string; obras: number }[]>('/ambitos'), staleTime: Infinity })
   const setDepartamento = useCallback((d: string | null) => {
     set(d)

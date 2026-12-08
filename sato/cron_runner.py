@@ -5,7 +5,7 @@
 
 Politica (configurable por entorno):
   * SATO_SYNC_DIA (2): dia del mes en que se sincroniza (OECE publica los asientos del mes anterior el dia 1).
-  * SATO_SYNC_PASOS ("ingest staging integration features release cartera monitor load"): pasos del pipeline.
+  * SATO_SYNC_PASOS ("ingest staging integration features release cartera_experimentos cartera monitor load"): pasos del pipeline.
     Los embeddings y la grilla experimental no se recalculan automaticamente (GPU / costo); se ejecutan a demanda.
   * SATO_SYNC_MAX_INTENTOS (3): intentos por mes; entre intentos fallidos se espera 2, 4, 8... horas.
   * SATO_PASO_REINTENTOS (2): reintentos inmediatos de un paso ante errores transitorios (red, base de datos), con espera
@@ -38,7 +38,7 @@ from sato.serving.load_db import CargaRechazada, dsn
 
 log = logging.getLogger("sato.cron")
 CANDADO = 7_314_159  # clave del advisory lock de la sincronizacion
-PASOS_DEFECTO = "ingest staging integration features release cartera monitor load"
+PASOS_DEFECTO = "ingest staging integration features release cartera_experimentos cartera monitor load"
 
 
 def reintentar(fn: Callable[[], None], intentos: int, espera_s: float, dormir: Callable[[float], None] | None = None) -> int:

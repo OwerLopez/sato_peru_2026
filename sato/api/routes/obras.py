@@ -43,23 +43,29 @@ def listar(
                    o.latitud, o.longitud, o.primer_asiento, o.ultimo_asiento, o.n_asientos, o.fecha_atraso,
                    e.nombre entidad, lp.prediccion_id, lp.fecha_corte, lp.score, lp.nivel, lp.alerta, lp.percentil, lp.tipo tipo_prediccion
             from obra o left join entidad e on e.ruc = o.entidad_ruc {LATEST} {where}
-            order by {order} limit :lim offset :off""",
+            order by {order}, o.cuaderno_id limit :lim offset :off""",
         **p, lim=tamanio, off=(pagina - 1) * tamanio,
     )
-    return {"total": total, "pagina": pagina, "tamanio": tamanio, "items": items}
+    corte = db.one("""select max(p.fecha_corte) fecha_corte, m.horizonte_dias from modelo m
+                     join prediccion p on p.modelo_id = m.id and p.tipo = 'vigente'
+                     where m.activo group by m.horizonte_dias""") or {}
+    return {"total": total, "pagina": pagina, "tamanio": tamanio, "items": items,
+            "fecha_corte": corte.get("fecha_corte"), "horizonte_dias": corte.get("horizonte_dias")}
 
 
 @router.get("/mapa")
 @cacheado
-def mapa(departamento: str | None = None, solo_vigentes: bool = True):
+def mapa(departamento: str | None = None, solo_vigentes: bool = True,
+         nivel: Literal["ALTO", "MEDIO", "BAJO"] | None = None):
     """Obras con coordenadas y su ultimo nivel de riesgo (para el mapa). Por defecto solo obras activas evaluadas hoy."""
     return db.rows(
         f"""select o.cuaderno_id, o.denominacion, o.departamento, o.provincia, o.sector, o.estado_observado, o.latitud, o.longitud,
                    lp.score, lp.nivel, lp.alerta, lp.tipo tipo_prediccion
             from obra o {LATEST}
             where o.latitud between -18.6 and 0.1 and o.longitud between -81.5 and -68.5
-              and (cast(:dep as text) is null or o.departamento = :dep) and (not :vig or lp.tipo = 'vigente')""",
-        dep=departamento, vig=solo_vigentes,
+              and (cast(:dep as text) is null or o.departamento = :dep) and (not :vig or lp.tipo = 'vigente')
+              and (cast(:nivel as text) is null or lp.nivel = :nivel)""",
+        dep=departamento, vig=solo_vigentes, nivel=nivel,
     )
 
 
@@ -86,7 +92,8 @@ def detalle(cuaderno_id: UUID):
         enlaces.append({"fuente": "INFOBRAS - Contraloria", "url": f"https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={o['codigo_infobras']}"})
     if o.get("url_contrato_seace"):
         enlaces.append({"fuente": "SEACE - Contrato", "url": o["url_contrato_seace"]})
-    return {"obra": o, "infobras": ib, "contraloria_paralizada": par, "enlaces": enlaces}
+    horizonte = (db.one("select horizonte_dias from modelo where activo") or {}).get("horizonte_dias")
+    return {"horizonte_dias": horizonte, "obra": o, "infobras": ib, "contraloria_paralizada": par, "enlaces": enlaces}
 
 
 @router.get("/{cuaderno_id}/riesgo")

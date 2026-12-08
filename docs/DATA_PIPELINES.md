@@ -8,14 +8,14 @@ carga transaccional: `README.md` §6.
 
 | Paso | Entrada | Salida | Controles |
 |---|---|---|---|
-| `ingest` | Catálogo `sato/ingest/sources.py` | `data/raw/` + `manifest.jsonl` (SHA-256, `Last-Modified`) | Descarga idempotente; descubre URLs de OECE por la API de su wiki |
+| `ingest` | Catálogo `sato/ingest/sources.py` | `data/raw/` + `manifest.jsonl` (SHA-256, `Last-Modified`) | Verificación de tamaño, identidad remota y SHA-256; descubre adjuntos oficiales por la API de OECE |
 | `staging` | `data/raw/` | `data/staging/*.parquet` | Parsers por fuente con tipos explícitos |
 | `integration` | staging | `data/curated/` | Enlace cuaderno → CUI calibrado (precisión 99,1 % en 10 075 pares con CUI explícito) |
 | `features` | curated | `data/features/` | Panel obra-mes **as-of** (solo datos ≤ corte); `tests/test_no_leakage.py` |
 | `embeddings` | asientos | `asiento_embeddings.npy` | GPU recomendada |
 | `experiments` | features | `artifacts/experiments/` | Grilla temporal, *rolling-origin*, A vs B con IC bootstrap |
 | `release` | features + experimentos | `artifacts/release/` | Backtest as-of, SHAP, evidencia, sensibilidad, ficha del modelo |
-| `cartera_experimentos`, `cartera` | INFOBRAS + SIAF | `artifacts/exante/`, `artifacts/cartera/` | Validación temporal de la cartera |
+| `cartera_experimentos`, `cartera` | INFOBRAS + SIAF | `artifacts/exante/`, `artifacts/cartera/` | Corte observado, etiquetas fechadas, historial previo a cada inicio y huellas del dataset y del panel |
 | `monitor` | release + datos nuevos | `artifacts/monitoring/reporte.json` | PSI por variable, desempeño realizado, anomalías |
 | `load` | todo lo anterior | PostgreSQL | Validación de entradas, conciliación, 32 chequeos de calidad, compuerta de integridad, una sola transacción |
 | `normativa` (nuevo) | Normas consolidadas de gob.pe (`sato/rag/corpus.py`) | `data/rag/normativa_fragmentos.parquet`, `normativa_calidad.json` | SHA-256, secuencia completa de artículos, filtro de encabezados y pies de página |
@@ -47,3 +47,11 @@ neutralizado, nunca tratado como instrucción) y la explicación del modelo de r
 * Semillas fijas en particiones y bootstrap (p. ej. 20261208 en la evaluación del asistente).
 * Versiones de dependencias fijadas en `requirements*.txt` y `web/package-lock.json`.
 * Los portales regeneran archivos: el manifiesto con SHA-256 permite comprobar si un resultado se obtuvo con el mismo corte.
+
+
+## 4. Controles antes de publicar un corte
+
+- INFOBRAS conserva dos fechas distintas. `fecha_consulta` identifica el archivo y `corte_observacion` es el último avance válido en ese archivo. El XLSX publicado el 8 de diciembre de 2026 contenía 191 180 registros brutos y avances hasta el 31 de marzo de 2026.
+- Para cartera, el retraso requiere evidencia fechada en el corte. Una paralización por sí sola deja el resultado sin confirmar. El historial del actor y su tasa nacional de referencia usan únicamente evidencia anterior al inicio. Los experimentos deben declarar la misma versión temporal, fecha de corte y SHA-256 del dataset y del panel que se sirven.
+- Antes de tocar PostgreSQL, la carga comprueba el SHA-256 del modelo, la ventana temporal, los umbrales y el dominio de las predicciones. También exige archivos y continuidad mensual de asientos en los doce meses, incluido el mes del corte. En la descarga del 8 de diciembre, el catálogo de OECE tenía adjuntos hasta octubre y faltaba el archivo de julio de 2026.
+- La fecha de un registro administrativo no demuestra cuándo estuvo disponible ni si se corrigió después. Una validación prospectiva necesita congelar las predicciones y los identificadores de las fuentes antes de observar los resultados. Evalúe esa cohorte cuando madure el horizonte, con precisión, recall, calibración y cobertura por sector y región.

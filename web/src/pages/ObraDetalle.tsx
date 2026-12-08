@@ -10,6 +10,7 @@ import { ConfianzaNivel, ListaFactores, VecesPromedio } from '../components/Fact
 import { Cargando, CargandoPagina, Dato, ErrorMsg, EscalaRiesgo, InfoTip, Migas, NivelBadge, Paginacion, Panel, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
+import { ventanaAlerta } from '../lib/ventana'
 import { urlPdf } from '../estatico'
 import { Asistente } from '../components/Asistente'
 
@@ -20,6 +21,7 @@ const PREGUNTAS_OBRA = [
 ]
 
 interface Detalle {
+  horizonte_dias?: number | null
   obra: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   infobras: Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
   contraloria_paralizada: { fecha_corte: string; avance_fisico: number; causal: string }[]
@@ -88,6 +90,7 @@ export default function ObraDetalle() {
   if (d.error) return <ErrorMsg error={d.error} reintentar={() => d.refetch()} />
   const o = d.data!.obra
   const vigente = o.tipo_prediccion === 'vigente' && o.score !== null
+  const ventana = ventanaAlerta(o.fecha_corte, d.data?.horizonte_dias ?? ex.data?.prediccion.horizonte_dias)
   const suben = (ex.data?.factores ?? []).filter((f) => f.shap > 0)
   return (
     <div className="space-y-5">
@@ -127,7 +130,7 @@ export default function ObraDetalle() {
           <div className="grid gap-5 p-5 md:grid-cols-[1.1fr_0.8fr_1.4fr]">
             <div>
               <div className="flex items-center gap-1 text-sm font-medium text-slate-600">
-                Riesgo de atraso formal en los próximos 60 días <InfoTip termino="atraso_formal" />
+                {ventana?.vigente ? 'Riesgo de atraso formal' : 'Riesgo estimado en el último corte'} <InfoTip termino="atraso_formal" />
               </div>
               <div className="mt-2 flex items-baseline gap-3">
                 <span className="text-3xl font-semibold tracking-tight" style={{ color: COLOR_NIVEL[o.nivel as Nivel] }}>
@@ -139,7 +142,11 @@ export default function ObraDetalle() {
               <div className="mt-1">
                 <VecesPromedio score={o.score} base={cal.data?.alerta_60d.tasa_base} />
               </div>
-              <div className="mt-1 text-xs text-slate-500">Corte {fmtFecha(o.fecha_corte)}</div>
+              <div className="mt-1 text-xs text-slate-500">
+                Corte {fmtFecha(o.fecha_corte)}
+                {ventana && <> · Ventana hasta el {fmtFecha(ventana.hasta)}</>}
+                {ventana && !ventana.vigente && ' · Consulta histórica'}
+              </div>
             </div>
             <div>
               <div className="mb-2 text-sm font-medium text-slate-600">Posición entre las obras evaluadas</div>
@@ -246,7 +253,7 @@ function FactoresEvidencia({ ex, loading, error, preds, pid, setSel }: { ex?: Ex
       <select className="entrada min-w-0 max-w-full truncate" value={pid ?? ''} onChange={(e) => setSel(Number(e.target.value))} aria-label="Corte de la predicción">
         {[...preds].reverse().map((x) => (
           <option key={x.prediccion_id} value={x.prediccion_id}>
-            {fmtMes(x.fecha_corte)} · riesgo {NIVEL_TEXTO[x.nivel].toLowerCase()} ({fmtPct(x.score)}){x.tipo === 'vigente' ? ' · vigente' : ''}
+            {fmtMes(x.fecha_corte)} · riesgo {NIVEL_TEXTO[x.nivel].toLowerCase()} ({fmtPct(x.score)}){x.tipo === 'vigente' ? ' · último corte publicado' : ''}
           </option>
         ))}
       </select>
@@ -263,7 +270,7 @@ function FactoresEvidencia({ ex, loading, error, preds, pid, setSel }: { ex?: Ex
         >
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <NivelBadge nivel={p.nivel} score={p.score} />
-            <span>{p.tipo === 'vigente' ? 'Predicción vigente' : 'Predicción histórica (solo con datos de esa fecha)'}</span>
+            <span>{p.tipo === 'vigente' ? 'Predicción del último corte publicado' : 'Predicción histórica (solo con datos de esa fecha)'}</span>
             {p.y_observado !== null && (
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.y_observado ? 'bg-alto-suave text-alto' : 'bg-bajo-suave text-bajo'}`}>
                 Resultado: {p.y_observado ? 'sí hubo atraso formal en los 60 días' : 'no hubo atraso formal en los 60 días'}

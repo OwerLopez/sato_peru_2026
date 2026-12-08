@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Search, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Check, Search, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ESTADO_OP, fmtFecha, fmtNum, fmtPct, nombreObra, qs, titulo, type Nivel } from '../api'
 import { Cargando, EncabezadoPagina, ErrorMsg, NivelBadge, Seccion, Vacio } from '../components/ui'
@@ -14,98 +14,129 @@ interface Evaluacion {
   historial_comun: { obras: number; con_resultado: number; retrasos: number }
 }
 
-/** Buscador con lista de sugerencias (patrón combobox de WAI-ARIA, sin dependencias). */
 function Selector({ tipo, valor, onChange }: { tipo: TipoActor; valor: string | null; onChange: (clave: string | null) => void }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  const cambiar = useRef<HTMLButtonElement>(null)
+  const moverFoco = useRef(false)
   const [q, setQ] = useState('')
+  const [busqueda, setBusqueda] = useState('')
   const [abierto, setAbierto] = useState(false)
-  const [activo, setActivo] = useState(0)
-  const sel = useQuery({ queryKey: ['actor-min', tipo, valor], queryFn: () => api<{ perfil: PerfilActor }>(`/actores/${tipo}/${valor}`), enabled: !!valor })
-  const r = useQuery({
-    queryKey: ['actores-sugerir', tipo, q],
-    queryFn: () => api<{ items: PerfilActor[] }>(`/actores${qs({ tipo, q, min_resultados: 0, tamanio: 8 })}`),
-    enabled: q.trim().length >= 3,
+  const [activo, setActivo] = useState(-1)
+  const termino = q.trim()
+  const listo = termino.length >= 3 && busqueda === termino
+
+  useEffect(() => {
+    const espera = window.setTimeout(() => setBusqueda(termino), 220)
+    return () => window.clearTimeout(espera)
+  }, [termino])
+  useEffect(() => {
+    if (!moverFoco.current) return
+    moverFoco.current = false
+    if (valor) cambiar.current?.focus()
+    else input.current?.focus()
+  }, [valor])
+
+  const sel = useQuery({
+    queryKey: ['actor-min', tipo, valor],
+    queryFn: ({ signal }) => api<{ perfil: PerfilActor }>(`/actores/${tipo}/${encodeURIComponent(valor!)}`, { signal }),
+    enabled: !!valor,
   })
-  const items = r.data?.items ?? []
-  if (valor)
+  const r = useQuery({
+    queryKey: ['actores-sugerir', tipo, busqueda],
+    queryFn: ({ signal }) => api<{ items: PerfilActor[] }>(`/actores${qs({ tipo, q: busqueda, min_resultados: 0, tamanio: 8 })}`, { signal }),
+    enabled: !valor && abierto && listo,
+  })
+  const items = listo ? r.data?.items ?? [] : []
+  const expandido = abierto && items.length > 0
+  const elegir = (clave: string | null) => {
+    moverFoco.current = true
+    setAbierto(false)
+    setActivo(-1)
+    setQ('')
+    onChange(clave)
+  }
+  const ayuda = tipo === 'entidad' ? 'Nombre o código de entidad' : 'Razón social o RUC'
+
+  if (valor) {
     return (
-      <div className="flex items-start justify-between gap-3 rounded-md border border-linea bg-[#f6f7f6] p-3">
+      <div className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-linea bg-marca-50/60 p-3">
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-slate-600">{TIPO_TEXTO[tipo].singular}</div>
-          <div className="line-clamp-2 font-semibold text-tinta">{sel.data?.perfil.nombre ?? '…'}</div>
-          <div className="text-sm text-slate-600">
-            {TIPO_TEXTO[tipo].clave} {valor}
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-tinta">
+            {sel.data && <Check className="size-4" aria-hidden />}
+            {TIPO_TEXTO[tipo].singular}
           </div>
+          <p className="mt-1 line-clamp-2 font-semibold text-tinta" role="status">{sel.data?.perfil.nombre ?? (sel.isError ? 'Perfil no disponible' : 'Cargando perfil…')}</p>
+          <p className="text-sm text-slate-600">{TIPO_TEXTO[tipo].clave} {valor}</p>
         </div>
-        <button type="button" className="btn-fantasma btn-sm shrink-0" onClick={() => onChange(null)} aria-label={`Cambiar ${TIPO_TEXTO[tipo].singular.toLowerCase()}`}>
-          <X className="size-4" aria-hidden />
-          Cambiar
+        <button ref={cambiar} type="button" className="btn-fantasma min-h-11 shrink-0" onClick={() => elegir(null)} aria-label={tipo === 'entidad' ? 'Cambiar entidad' : 'Cambiar contratista'}>
+          <X className="size-4" aria-hidden /> Cambiar
         </button>
       </div>
     )
+  }
   return (
-    <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-slate-700">
-        {TIPO_TEXTO[tipo].singular}
-      </label>
+    <div className="relative min-w-0">
+      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-slate-700">{TIPO_TEXTO[tipo].singular}</label>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" aria-hidden />
         <input
+          ref={input}
           id={id}
           role="combobox"
-          aria-expanded={abierto && items.length > 0}
-          aria-controls={`${id}-lista`}
+          aria-expanded={expandido}
+          aria-controls={expandido ? `${id}-lista` : undefined}
           aria-autocomplete="list"
-          aria-activedescendant={abierto && items[activo] ? `${id}-${activo}` : undefined}
-          className="entrada w-full pl-9"
-          placeholder={tipo === 'entidad' ? 'Escriba al menos 3 letras del nombre o el código' : 'Escriba al menos 3 letras de la razón social o el RUC'}
+          aria-describedby={`${id}-ayuda`}
+          aria-activedescendant={expandido && items[activo] ? `${id}-${activo}` : undefined}
+          className="entrada min-h-11 w-full pl-9"
+          placeholder={ayuda}
           value={q}
           maxLength={120}
-          onChange={(e) => {
-            setQ(e.target.value)
-            setAbierto(true)
-            setActivo(0)
-          }}
-          onBlur={() => setTimeout(() => setAbierto(false), 150)}
+          onFocus={() => setAbierto(true)}
+          onChange={(e) => { setQ(e.target.value); setAbierto(true); setActivo(-1) }}
+          onBlur={() => setAbierto(false)}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') setActivo((a) => Math.min(a + 1, items.length - 1))
-            else if (e.key === 'ArrowUp') setActivo((a) => Math.max(a - 1, 0))
-            else if (e.key === 'Enter' && items[activo]) {
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
               e.preventDefault()
-              onChange(items[activo].clave)
-            } else if (e.key === 'Escape') setAbierto(false)
+              setAbierto(true)
+              const ultimo = items.length - 1
+              const nuevo = e.key === 'ArrowDown'
+                ? (expandido ? Math.min(activo + 1, ultimo) : 0)
+                : (!expandido || activo < 0 ? ultimo : Math.max(activo - 1, 0))
+              setActivo(nuevo)
+              requestAnimationFrame(() => document.getElementById(`${id}-${nuevo}`)?.scrollIntoView({ block: 'nearest' }))
+            } else if (e.key === 'Enter' && expandido && items[activo]) {
+              e.preventDefault()
+              elegir(items[activo].clave)
+            } else if (e.key === 'Escape') {
+              setAbierto(false)
+              setActivo(-1)
+            }
           }}
         />
-      </div>
-      {abierto && q.trim().length >= 3 && (
-        <ul id={`${id}-lista`} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-md border border-linea bg-white py-1 shadow-lg">
-          {r.isLoading ? (
-            <li className="px-3 py-2 text-sm text-slate-600">Buscando…</li>
-          ) : items.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-slate-600">Sin coincidencias.</li>
-          ) : (
-            items.map((a, i) => (
-              <li
-                key={a.clave}
-                id={`${id}-${i}`}
-                role="option"
-                aria-selected={i === activo}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  onChange(a.clave)
-                }}
-                onMouseEnter={() => setActivo(i)}
-                className={`cursor-pointer px-3 py-2 ${i === activo ? 'bg-marca-50' : ''}`}
-              >
-                <div className="line-clamp-1 font-semibold text-slate-900">{a.nombre}</div>
-                <div className="text-xs text-slate-600">
-                  {TIPO_TEXTO[tipo].clave} {a.clave} · {fmtNum(a.obras)} obras{a.departamento ? ` · ${titulo(a.departamento)}` : ''}
-                </div>
+        {expandido && (
+          <ul id={`${id}-lista`} role="listbox" aria-label={ayuda} className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-linea bg-white py-1 shadow-lg">
+            {items.map((a, i) => (
+              <li key={a.clave} id={`${id}-${i}`} role="option" aria-selected={i === activo}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(a.clave)}
+                className={`min-h-11 cursor-pointer px-3 py-2.5 ${i === activo ? 'bg-marca-100' : 'hover:bg-marca-50'}`}>
+                <div className="font-semibold text-slate-900">{a.nombre}</div>
+                <div className="text-xs text-slate-600">{TIPO_TEXTO[tipo].clave} {a.clave} · {fmtNum(a.obras)} obras{a.departamento ? ` · ${titulo(a.departamento)}` : ''}</div>
               </li>
-            ))
-          )}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </div>
+      <p id={`${id}-ayuda`} role="status" className="mt-1.5 text-sm text-slate-600">
+        {termino.length < 3 ? 'Escriba al menos 3 caracteres.'
+          : !listo || (abierto && r.isFetching) ? 'Buscando perfiles…'
+          : r.isError ? 'La búsqueda falló. Vuelva a intentar.'
+          : !r.data ? ''
+          : items.length ? `${items.length} ${items.length === 1 ? 'opción disponible' : 'opciones disponibles'}.`
+          : 'Sin resultados. Pruebe con otro nombre o identificador.'}
+      </p>
+      {listo && r.isError && <button type="button" className="btn-fantasma mt-1" onClick={() => { input.current?.focus(); setAbierto(true); void r.refetch() }}>Reintentar búsqueda</button>}
     </div>
   )
 }
@@ -148,7 +179,9 @@ function Resultado({ e }: { e: Evaluacion }) {
             : `Trabajaron juntas en ${fmtNum(h.obras)} ${h.obras === 1 ? 'obra' : 'obras'}${tasa !== null ? `; ${fmtNum(h.retrasos)} de ${fmtNum(h.con_resultado)} terminaron con retraso significativo` : ''}`}
         </h2>
         <p className="mt-3 max-w-3xl leading-relaxed text-marca-100">
-          {alertas.length === 0
+          {[e.entidad, e.contratista].some((p) => p.clasificacion === 'INSUFICIENTE')
+            ? 'Hay evidencia insuficiente para comparar con el promedio nacional al menos uno de los dos perfiles.'
+            : alertas.length === 0
             ? 'Ninguna de las dos tiene un historial de retrasos peor que el promedio del Perú.'
             : alertas.length === 2
               ? 'Las dos tienen un historial de retrasos peor que el promedio del Perú: conviene una supervisión reforzada desde el inicio.'
@@ -162,6 +195,9 @@ function Resultado({ e }: { e: Evaluacion }) {
       </div>
       {e.obras_en_comun.length > 0 && (
         <Seccion titulo="Obras que hicieron juntas" sinRelleno>
+          {h.obras > e.obras_en_comun.length && (
+            <p className="px-4 py-3 text-sm text-slate-600">Se muestran las {fmtNum(e.obras_en_comun.length)} obras más recientes de {fmtNum(h.obras)} en el historial.</p>
+          )}
           <ul className="divide-y divide-slate-100">
             {e.obras_en_comun.map((o) => (
               <li key={o.codigo_infobras}>
@@ -204,7 +240,7 @@ export default function EvaluarContratacion() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Evaluar una contratación"
-        descripcion="Elija una entidad y una contratista para ver el historial de cada una y el de las obras que ya hicieron juntas. Útil antes de firmar un contrato, al planificar la supervisión o al revisar una denuncia."
+        descripcion="Consulte el historial de ambas partes y las obras que comparten en INFOBRAS."
       />
       <section className="tarjeta grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2">
         <Selector tipo="entidad" valor={entidad} onChange={(v) => fijar('entidad', v)} />
@@ -214,7 +250,7 @@ export default function EvaluarContratacion() {
         <div className="tarjeta">
           <Vacio
             titulo="Elija las dos partes"
-            texto="También puede llegar aquí desde el perfil de una entidad o de una contratista, con el botón «Ver la pareja»."
+            texto="Al elegir ambas partes, verá sus historiales y las obras que hicieron juntas."
             accion={
               <Link to="/actores" className="btn">
                 Explorar entidades y contratistas
