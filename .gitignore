@@ -70,3 +70,4 @@ htmlcov/
 
 .vercel
 .env*
+!.env.example
