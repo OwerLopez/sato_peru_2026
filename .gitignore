@@ -71,3 +71,4 @@ htmlcov/
 .vercel
 .env*
 !.env.example
+artifacts/rag/parcial_*.jsonl

@@ -129,22 +129,60 @@ def _mcnemar(a: np.ndarray, b: np.ndarray) -> float:
 def respuestas(particion: str = "prueba", n: int = 60) -> dict:
     from sato.rag import crag
 
+    return _evaluar(crag, ("rag", "crag"), particion, n, sufijo="")
+
+
+def respuestas_nube(particion: str = "prueba", n: int = 60, pausa_s: float = 4.0) -> dict:
+    """Mismo conjunto y métricas con el asistente de la nube (Gemini, solo CRAG). `pausa_s` respeta la cuota por minuto."""
+    from sato.rag import nube
+
+    return _evaluar(nube, ("crag",), particion, n, sufijo="_nube", pausa_s=pausa_s)
+
+
+def _responder_con_reintentos(motor, c: dict, modo: str, esperas: tuple[int, ...] = (30, 90, 180)) -> dict:
+    """Reintenta ante errores transitorios del proveedor (sobrecarga, red, cuota por minuto) y luego se rinde."""
+    for espera in (*esperas, None):
+        try:
+            return motor.responder(c["pregunta"], modo=modo, regimen=c["regimen"])
+        except RuntimeError as e:
+            if espera is None:
+                raise
+            log.warning("reintento en %s s tras: %s", espera, e)
+            time.sleep(espera)
+    raise AssertionError("inalcanzable")
+
+
+def _evaluar(motor, modos: tuple[str, ...], particion: str, n: int, sufijo: str, pausa_s: float = 0.0) -> dict:
     casos = conjunto_respuestas(particion, n)
+    # Avance parcial: una caída transitoria del proveedor no obliga a repetir (ni a pagar en cuota) lo ya evaluado
+    OUT.mkdir(parents=True, exist_ok=True)
+    parcial = OUT / f"parcial_{particion}{sufijo}.jsonl"
+    hechas = {}
+    if parcial.exists():
+        for linea in parcial.read_text(encoding="utf-8").splitlines():
+            f = json.loads(linea)
+            hechas[(f["modo"], f["pregunta"])] = f
     filas = []
-    for modo in ("rag", "crag"):
+    for modo in modos:
         for c in casos:
-            r = crag.responder(c["pregunta"], modo=modo, regimen=c["regimen"])
+            if (modo, c["pregunta"]) in hechas:
+                filas.append(hechas[(modo, c["pregunta"])])
+                continue
+            r = _responder_con_reintentos(motor, c, modo)
+            time.sleep(pausa_s)
             citados = {(x["norma"], x["articulo"]) for x in r["citas"]}
             filas.append(dict(
                 modo=modo, pregunta=c["pregunta"], tiene_respuesta=c["tiene_respuesta"], abstencion=r["abstencion"],
                 cita_correcta=bool(c["tiene_respuesta"] and (c["norma"], c["articulo"]) in citados),
                 recuperado_correcto=bool(c["tiene_respuesta"] and any((d["norma"], d["articulo"]) == (c["norma"], c["articulo"]) for d in r["fuentes"])),
-                citas_invalidas=r["verificacion"]["citas_invalidas"], sin_citas=bool(not r["abstencion"] and not r["citas"]),
-                accion=r.get("accion_crag"), latencia_s=r["latencia_s"], respuesta=r["respuesta"],
+                citas_invalidas=r.get("verificacion", {}).get("citas_invalidas", 0), sin_citas=bool(not r["abstencion"] and not r["citas"]),
+                accion=r.get("accion_crag"), latencia_s=r.get("latencia_s", 0.0), respuesta=r["respuesta"],
             ))
+            with parcial.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(filas[-1], ensure_ascii=False) + "\n")
     d = pd.DataFrame(filas)
     OUT.mkdir(parents=True, exist_ok=True)
-    d.to_json(OUT / f"respuestas_{particion}.jsonl", orient="records", lines=True, force_ascii=False)
+    d.to_json(OUT / f"respuestas_{particion}{sufijo}.jsonl", orient="records", lines=True, force_ascii=False)
     res = {}
     for modo, g in d.groupby("modo"):
         con, sin = g[g.tiene_respuesta], g[~g.tiene_respuesta]
@@ -157,14 +195,16 @@ def respuestas(particion: str = "prueba", n: int = 60) -> dict:
             "respuestas_sin_fundamento": float((~g.abstencion & (g.sin_citas | (g.citas_invalidas > 0))).mean()),
             "latencia_s_p50": float(g.latencia_s.median()), "latencia_s_p95": float(g.latencia_s.quantile(0.95)),
         }
-    rag_, crag_ = d[d.modo == "rag"].reset_index(drop=True), d[d.modo == "crag"].reset_index(drop=True)
-    acierto_rag = np.where(rag_.tiene_respuesta, rag_.cita_correcta, rag_.abstencion).astype(bool)
-    acierto_crag = np.where(crag_.tiene_respuesta, crag_.cita_correcta, crag_.abstencion).astype(bool)
+    acierto = {}
+    for modo in modos:
+        g = d[d.modo == modo].reset_index(drop=True)
+        acierto[modo] = np.where(g.tiene_respuesta, g.cita_correcta, g.abstencion).astype(bool)
     out = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "particion": particion, "resultados": res,
-           "acierto_global": {"rag": float(acierto_rag.mean()), "crag": float(acierto_crag.mean())},
-           "mcnemar_p_acierto_global": _mcnemar(acierto_crag, acierto_rag),
-           "modelo": crag.descripcion_modelo()}
-    (OUT / f"evaluacion_respuestas_{particion}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+           "acierto_global": {m: float(a.mean()) for m, a in acierto.items()},
+           "modelo": motor.descripcion_modelo()}
+    if {"rag", "crag"} <= acierto.keys():
+        out["mcnemar_p_acierto_global"] = _mcnemar(acierto["crag"], acierto["rag"])
+    (OUT / f"evaluacion_respuestas_{particion}{sufijo}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
 
 
@@ -173,6 +213,8 @@ if __name__ == "__main__":
     paso = sys.argv[1] if len(sys.argv) > 1 else "recuperacion"
     if paso == "recuperacion":
         r = recuperacion()
+    elif paso == "nube":
+        r = respuestas_nube(sys.argv[2] if len(sys.argv) > 2 else "prueba", int(sys.argv[3]) if len(sys.argv) > 3 else 60)
     else:
         r = respuestas(sys.argv[2] if len(sys.argv) > 2 else "prueba", int(sys.argv[3]) if len(sys.argv) > 3 else 60)
     print(json.dumps(r, ensure_ascii=False, indent=1))
