@@ -1,16 +1,18 @@
-// Paleta de los gráficos (coincide con los tokens de index.css: "plano y señal").
-// Nivel de riesgo: colores de estado, reservados para ALTO / MEDIO / BAJO.
-export const COLOR_NIVEL = { ALTO: '#b42318', MEDIO: '#c4570f', BAJO: '#0e8a55' } as const
-// Series categóricas (orden fijo): azul plano, tinta y ocre de señal oscurecido. Las tres parejas se distinguen en
-// protanopia y deuteranopia por luminosidad; la tercera se usa con trazo discontinuo o etiqueta.
-export const SERIE = ['#2c6ba6', '#0f2a44', '#b8860b'] as const
+// Paleta de los gráficos (coincide con los tokens de index.css: "sala de control de obra").
+// Nivel de riesgo: colores de estado, reservados para ALTO / MEDIO / BAJO y legibles sobre la noche de plano.
+export const COLOR_NIVEL = { ALTO: '#ff6b5b', MEDIO: '#ffa94d', BAJO: '#3dd598' } as const
+// Series categóricas (orden fijo): cian de plano, amarillo de señal y lila. Se distinguen por luminosidad y tono en
+// protanopia y deuteranopia; la tercera se usa además con trazo discontinuo o etiqueta.
+export const SERIE = ['#5fa6dc', '#f5b700', '#c4a3ff'] as const
 export const COLORES = {
-  marca: '#1f5f99',
-  marcaOscuro: '#153f68',
-  marcaClaro: '#b3cce4',
-  tinta: '#0f2a44',
+  marca: '#5fa6dc',
+  marcaOscuro: '#2f6a9c',
+  marcaClaro: '#a9d7f6',
+  tinta: '#eef3f7',
   senal: '#f5b700',
-  gris: '#8a978f',
-  grisClaro: '#cdd3cf',
-  rejilla: '#e3e7e4',
+  gris: '#6f849a',
+  grisClaro: '#2f5070',
+  rejilla: '#1d3853',
+  panel: '#0f2438',
+  noche: '#06111d',
 } as const

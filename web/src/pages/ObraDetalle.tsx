@@ -413,7 +413,7 @@ function Evolucion({ r, loading, fechaAtraso }: { r?: Riesgo; loading: boolean; 
                 {modelo.data && (
                   <ReferenceLine y={100 * modelo.data.umbral_alerta} stroke={COLOR_NIVEL.ALTO} strokeDasharray="5 4" label={{ value: 'umbral de riesgo alto', fontSize: 12, fill: COLOR_NIVEL.ALTO, position: 'insideTopLeft' }} />
                 )}
-                {onset && <ReferenceLine x={onset} stroke="#334155" strokeWidth={1.5} label={{ value: 'atraso formal registrado', fontSize: 12, fill: '#334155', position: 'insideTopRight' }} />}
+                {onset && <ReferenceLine x={onset} stroke="#9aacbe" strokeWidth={1.5} label={{ value: 'atraso formal registrado', fontSize: 12, fill: '#9aacbe', position: 'insideTopRight' }} />}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -440,7 +440,7 @@ function Evolucion({ r, loading, fechaAtraso }: { r?: Riesgo; loading: boolean; 
           <ol className="relative space-y-3 border-l border-linea pl-4">
             {r!.eventos.map((e, i) => (
               <li key={i} className="text-sm">
-                <span className={`absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-2 ring-white ${HITOS_CRITICOS.includes(e.tipo_std) ? 'bg-alto' : 'bg-slate-300'}`} />
+                <span className={`absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-2 ring-panel ${HITOS_CRITICOS.includes(e.tipo_std) ? 'bg-alto' : 'bg-slate-300'}`} />
                 <div className="text-xs text-slate-500">
                   {fmtFecha(e.fecha)} · asiento N° {e.nro_asiento}
                 </div>

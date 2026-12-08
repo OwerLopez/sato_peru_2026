@@ -244,7 +244,7 @@ function TablaSectores({ titulo: t, texto, b }: { titulo: string; texto: string;
                     <span className="num w-11 shrink-0">{fmtDec(x.roc_auc, 3)}</span>
                     <span className="relative h-1.5 flex-1 rounded-full bg-slate-100">
                       <span className="absolute inset-y-0 rounded-full bg-marca-200" style={{ left: `${(100 * (x.roc_ic95[0] - 0.5)) / 0.5}%`, right: `${100 - (100 * (x.roc_ic95[1] - 0.5)) / 0.5}%` }} />
-                      <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-marca-700" style={{ left: `${(100 * (x.roc_auc - 0.5)) / 0.5}%` }} />
+                      <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-marca-300" style={{ left: `${(100 * (x.roc_auc - 0.5)) / 0.5}%` }} />
                     </span>
                     <span className="num shrink-0 text-xs text-slate-500">
                       [{fmtDec(x.roc_ic95[0], 3)}; {fmtDec(x.roc_ic95[1], 3)}]
@@ -418,7 +418,7 @@ export default function Laboratorio() {
           }
         />
       </div>
-      <div className="flex items-start gap-2 rounded-xl border border-linea bg-white px-4 py-3 text-sm text-slate-600">
+      <div className="flex items-start gap-2 rounded-xl border border-linea bg-panel px-4 py-3 text-sm text-slate-600">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-bajo" />
         <p>
           Todas las cifras se calculan con datos reales y se leen de los artefactos de evaluación del modelo vigente (versión {md.version}, algoritmo {md.algoritmo.split(' (')[0]}, horizonte de {md.horizonte_dias} días). Ninguna se ajustó

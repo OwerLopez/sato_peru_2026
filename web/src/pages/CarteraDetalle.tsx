@@ -215,7 +215,7 @@ export default function CarteraDetalle() {
                         <Tooltip labelFormatter={(m) => fmtMes(m + '-01')} formatter={(v) => [`${v}\u00a0%`, 'Riesgo estimado']} />
                         <Line isAnimationActive={false} dataKey="riesgo" name="Riesgo estimado" stroke={SERIE[0]} strokeWidth={2.5} dot={false} connectNulls />
                         {o.fin_programado && (
-                          <ReferenceLine x={String(o.fin_programado).slice(0, 7)} stroke="#334155" strokeDasharray="5 4" label={{ value: 'fin programado', fontSize: 12, fill: '#334155', position: 'insideTopLeft' }} />
+                          <ReferenceLine x={String(o.fin_programado).slice(0, 7)} stroke="#9aacbe" strokeDasharray="5 4" label={{ value: 'fin programado', fontSize: 12, fill: '#9aacbe', position: 'insideTopLeft' }} />
                         )}
                       </LineChart>
                     </ResponsiveContainer>

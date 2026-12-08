@@ -100,7 +100,7 @@ export function ResumenNiveles({ contar, clave, valor, onChange }: { contar: (ni
   const [total, ...por] = qs.map((q) => q.data)
   const bloque = (activo: boolean) =>
     `group relative flex min-w-0 flex-col items-start rounded-xl border p-3.5 text-left transition-colors duration-150 sm:p-4 ${
-      activo ? 'border-marca-600 bg-marca-50 ring-2 ring-marca-600/25' : 'border-linea bg-white hover:border-slate-300 hover:bg-slate-50'
+      activo ? 'border-marca-600 bg-marca-50 ring-2 ring-marca-600/25' : 'border-linea bg-panel hover:border-slate-300 hover:bg-slate-50'
     }`
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Resumen por nivel de riesgo (filtra la lista)">

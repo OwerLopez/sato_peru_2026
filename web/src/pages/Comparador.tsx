@@ -85,7 +85,7 @@ export default function Comparador() {
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={COLORES.rejilla} />
                   <XAxis type="number" unit="%" domain={[0, 100]} tick={{ fontSize: 11 }} />
                   <YAxis dataKey="clave" type="category" tick={{ fontSize: 11 }} width={por === 'departamento' ? 110 : 210} interval={0} />
-                  <Tooltip formatter={(v) => `${v} %`} cursor={{ fill: '#f1f5f9' }} />
+                  <Tooltip formatter={(v) => `${v} %`} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar isAnimationActive={false} dataKey="historica" name="Obras terminadas con retraso significativo" fill={SERIE[0]} radius={[0, 3, 3, 0]} />
                   <Bar isAnimationActive={false} dataKey="alto" name="Obras en ejecución con riesgo alto" fill={COLOR_NIVEL.ALTO} radius={[0, 3, 3, 0]} />

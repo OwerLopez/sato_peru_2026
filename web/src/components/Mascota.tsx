@@ -167,22 +167,22 @@ export function Mascota() {
           aria-modal="false"
           aria-label="Quipu, asistente normativo de SATO"
           onKeyDown={(e) => e.key === 'Escape' && cerrar()}
-          className="quipu-panel fixed inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-linea bg-white shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:bottom-20 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[410px] sm:rounded-2xl"
+          className="quipu-panel fixed inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-linea bg-panel shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:bottom-20 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[410px] sm:rounded-2xl"
         >
-          <header className="flex items-center gap-3 border-b-4 border-senal bg-tinta px-4 py-3 text-white">
+          <header className="flex items-center gap-3 border-b-4 border-senal bg-noche px-4 py-3 text-white">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-tinta-claro ring-2 ring-senal/70">
               <QuipuSvg className="size-10" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="font-display text-lg leading-tight font-semibold">Quipu</div>
-              <div className="truncate text-xs text-marca-100">Responde con la ley y cita el artículo</div>
+              <div className="truncate text-xs text-marca-800">Responde con la ley y cita el artículo</div>
             </div>
             {turnos.length > 0 && (
-              <button type="button" className="grid size-9 place-items-center rounded-lg text-marca-100 hover:bg-white/10" onClick={() => setTurnos([])} aria-label="Nueva conversación" title="Nueva conversación">
+              <button type="button" className="grid size-9 place-items-center rounded-lg text-marca-800 hover:bg-white/10" onClick={() => setTurnos([])} aria-label="Nueva conversación" title="Nueva conversación">
                 <RotateCcw className="size-4" />
               </button>
             )}
-            <button type="button" className="grid size-9 place-items-center rounded-lg text-marca-100 hover:bg-white/10" onClick={cerrar} aria-label="Cerrar asistente">
+            <button type="button" className="grid size-9 place-items-center rounded-lg text-marca-800 hover:bg-white/10" onClick={cerrar} aria-label="Cerrar asistente">
               <X className="size-5" />
             </button>
           </header>
@@ -194,10 +194,10 @@ export function Mascota() {
               </span>
             </div>
           )}
-          <div ref={lista} className="flex-1 space-y-4 overflow-y-auto bg-[#f6f7f6] px-4 py-4" aria-live="polite">
+          <div ref={lista} className="flex-1 space-y-4 overflow-y-auto bg-noche-claro px-4 py-4" aria-live="polite">
             {turnos.length === 0 && (
               <div className="space-y-3">
-                <div className="rounded-2xl rounded-tl-sm bg-white p-3.5 text-[0.95rem] leading-relaxed text-slate-800 shadow-sm ring-1 ring-slate-200">
+                <div className="rounded-2xl rounded-tl-sm bg-panel p-3.5 text-[0.95rem] leading-relaxed text-slate-800 shadow-sm ring-1 ring-slate-200">
                   ¡Hola! Soy <strong>Quipu</strong>. Respondo dudas sobre la ejecución y el control de obras públicas con la Ley 32069, su reglamento y el de la Ley 30225
                   {contexto ? ', y con los asientos y la estimación de riesgo de esta obra' : ''}. Si no encuentro evidencia, te lo digo.
                 </div>
@@ -206,7 +206,7 @@ export function Mascota() {
                 ) : (
                   <div className="flex flex-col items-start gap-2" aria-label="Preguntas sugeridas">
                     {sugerencias.map((s) => (
-                      <button key={s} type="button" className="rounded-full border border-marca-200 bg-white px-3 py-1.5 text-left text-sm font-medium text-marca-800 hover:bg-marca-50" onClick={() => preguntar(undefined, s)}>
+                      <button key={s} type="button" className="rounded-full border border-marca-200 bg-panel px-3 py-1.5 text-left text-sm font-medium text-marca-800 hover:bg-marca-50" onClick={() => preguntar(undefined, s)}>
                         {s}
                       </button>
                     ))}
@@ -216,10 +216,10 @@ export function Mascota() {
             )}
             {turnos.map((t) => (
               <div key={t.id} className="space-y-2">
-                <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-marca-700 px-3.5 py-2.5 text-[0.95rem] text-white">{t.pregunta}</div>
+                <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-marca-300 px-3.5 py-2.5 text-[0.95rem] text-white">{t.pregunta}</div>
                 <div className="flex items-start gap-2">
                   <QuipuSvg className="mt-1 size-7 shrink-0" parpadeo={false} />
-                  <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-white p-3.5 text-[0.95rem] shadow-sm ring-1 ring-slate-200">
+                  <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-panel p-3.5 text-[0.95rem] shadow-sm ring-1 ring-slate-200">
                     {t.respuesta ? (
                       <RespuestaCompacta r={t.respuesta} prefijo={`q${t.id}`} />
                     ) : t.error ? (
@@ -234,7 +234,7 @@ export function Mascota() {
               </div>
             ))}
           </div>
-          <form onSubmit={preguntar} className="border-t border-linea bg-white p-3">
+          <form onSubmit={preguntar} className="border-t border-linea bg-panel p-3">
             <div className="flex items-end gap-2">
               <label htmlFor={`${idPanel}-q`} className="sr-only">
                 Tu pregunta
@@ -271,7 +271,7 @@ export function Mascota() {
         aria-expanded={abierto}
         aria-controls={abierto ? idPanel : undefined}
         aria-label={abierto ? 'Cerrar a Quipu, el asistente normativo' : 'Abrir a Quipu, el asistente normativo'}
-        className={`quipu-boton group relative grid place-items-center rounded-full bg-tinta shadow-[0_10px_30px_-8px_rgba(11,31,51,0.6)] ring-[3px] ring-white transition-[width,height,transform] duration-200 hover:scale-105 focus-visible:scale-105 ${
+        className={`quipu-boton group relative grid place-items-center rounded-full bg-noche shadow-[0_10px_30px_-8px_rgba(11,31,51,0.6)] ring-[3px] ring-panel transition-[width,height,transform] duration-200 hover:scale-105 focus-visible:scale-105 ${
           compacto ? 'size-11 sm:size-12' : 'size-13 sm:size-16'
         }`}
       >

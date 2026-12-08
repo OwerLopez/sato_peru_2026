@@ -151,10 +151,10 @@ function Deriva({ m }: { m: Monitoreo }) {
           <BarChart data={d} layout="vertical" margin={{ left: 8, right: 36, top: 4, bottom: 4 }} barCategoryGap={8}>
             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={COLORES.rejilla} />
             <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v) => fmtDec(v, 2)} />
-            <YAxis type="category" dataKey="etiqueta" width={230} tick={{ fontSize: 11, fill: '#334155' }} />
+            <YAxis type="category" dataKey="etiqueta" width={230} tick={{ fontSize: 11, fill: '#9aacbe' }} />
             <Tooltip formatter={(v) => [fmtDec(Number(v), 2), 'Índice de cambio (PSI)']} />
-            <ReferenceLine x={0.25} stroke="#334155" strokeDasharray="4 3" />
-            <Bar isAnimationActive={false} dataKey="psi" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: '#334155', formatter: (v: unknown) => fmtDec(Number(v), 2) }}>
+            <ReferenceLine x={0.25} stroke="#9aacbe" strokeDasharray="4 3" />
+            <Bar isAnimationActive={false} dataKey="psi" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: '#9aacbe', formatter: (v: unknown) => fmtDec(Number(v), 2) }}>
               {d.map((x) => (
                 <Cell key={x.variable} fill={x.psi > 0.25 ? COLORES.marcaOscuro : COLORES.marcaClaro} />
               ))}

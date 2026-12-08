@@ -26,7 +26,7 @@ export function ReglaTasa({ p, grande }: { p: Pick<PerfilActor, 'tasa' | 'ic_inf
       <div className={`relative ${grande ? 'h-3' : 'h-2'} rounded-sm bg-concreto`}>
         <span className={`absolute inset-y-0 rounded-sm opacity-35 ${color}`} style={{ left: pct(p.ic_inf), width: `calc(${pct(p.ic_sup)} - ${pct(p.ic_inf)})` }} />
         <span
-          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white ${color} ${grande ? 'size-4' : 'size-3'}`}
+          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-panel ${color} ${grande ? 'size-4' : 'size-3'}`}
           style={{ left: pct(p.tasa) }}
         />
         <span className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-senal" style={{ left: pct(p.tasa_nacional) }} />

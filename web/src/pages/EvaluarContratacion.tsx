@@ -116,7 +116,7 @@ function Selector({ tipo, valor, onChange }: { tipo: TipoActor; valor: string | 
           }}
         />
         {expandido && (
-          <ul id={`${id}-lista`} role="listbox" aria-label={ayuda} className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-linea bg-white py-1 shadow-lg">
+          <ul id={`${id}-lista`} role="listbox" aria-label={ayuda} className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-linea bg-panel py-1 shadow-lg">
             {items.map((a, i) => (
               <li key={a.clave} id={`${id}-${i}`} role="option" aria-selected={i === activo}
                 onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(a.clave)}
@@ -178,7 +178,7 @@ function Resultado({ e }: { e: Evaluacion }) {
             ? 'Nunca trabajaron juntas en una obra registrada en INFOBRAS'
             : `Trabajaron juntas en ${fmtNum(h.obras)} ${h.obras === 1 ? 'obra' : 'obras'}${tasa !== null ? `; ${fmtNum(h.retrasos)} de ${fmtNum(h.con_resultado)} terminaron con retraso significativo` : ''}`}
         </h2>
-        <p className="mt-3 max-w-3xl leading-relaxed text-marca-100">
+        <p className="mt-3 max-w-3xl leading-relaxed text-marca-800">
           {[e.entidad, e.contratista].some((p) => p.clasificacion === 'INSUFICIENTE')
             ? 'Hay evidencia insuficiente para comparar con el promedio nacional al menos uno de los dos perfiles.'
             : alertas.length === 0

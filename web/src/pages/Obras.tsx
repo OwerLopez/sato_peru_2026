@@ -54,7 +54,7 @@ export default function Obras() {
         }
       />
       {r.data && (
-        <aside aria-label="Vigencia del último corte" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-marca-600 bg-white px-4 py-3">
+        <aside aria-label="Vigencia del último corte" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-marca-600 bg-panel px-4 py-3">
           <div className="flex items-start gap-3">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-marca-700" aria-hidden />
             <div>
