@@ -10,3 +10,5 @@ bcrypt==5.0.0
 slowapi==0.1.10
 reportlab==5.0.1
 httpx==0.28.1
+# lakehouse: consulta de los Parquet del Release (sato/api/lake.py)
+duckdb==1.5.5

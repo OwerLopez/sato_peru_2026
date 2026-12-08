@@ -75,23 +75,25 @@ def _db():
 def contexto_obra(cuaderno_id: str) -> dict | None:
     db = _db()
     o = db.one("""select o.cuaderno_id::text id, o.denominacion, o.departamento, o.provincia, o.sector, o.plazo_original_dias,
-                         o.monto_contrato, o.primer_asiento, o.ultimo_asiento, o.estado_observado, o.fecha_atraso,
-                         exists(select 1 from asiento a where a.cuaderno_id = o.cuaderno_id and a.tipo = 'Apertura del cuaderno') ley32069
+                         o.monto_contrato, o.primer_asiento, o.ultimo_asiento, o.estado_observado, o.fecha_atraso
                   from obra o where o.cuaderno_id = cast(:c as uuid)""", c=cuaderno_id)
     if not o:
         return None
     p = db.one("""select p.id, p.fecha_corte, p.nivel, p.score from prediccion p join modelo m on m.id = p.modelo_id and m.activo
                   where p.cuaderno_id = cast(:c as uuid) and p.tipo = 'vigente' order by p.fecha_corte desc limit 1""", c=cuaderno_id)
     factores = db.rows("select descripcion from explicacion where prediccion_id = :p and shap > 0 order by rango limit 4", p=p["id"]) if p else []
-    o["regimen"] = LEY_32069 if o.pop("ley32069") else LEY_30225
+    from sato.api import lake
+
+    o["regimen"] = LEY_32069 if lake.tiene_apertura(cuaderno_id) else LEY_30225
     o["prediccion"] = p
     o["factores"] = [f["descripcion"] for f in factores]
     return o
 
 
 def asientos_obra(cuaderno_id: str, limite: int = 2000) -> pd.DataFrame:
-    r = _db().rows("""select id, nro_asiento, fecha, rol, tipo, titulo, descripcion from asiento
-                      where cuaderno_id = cast(:c as uuid) order by fecha desc, nro_asiento desc limit :n""", c=cuaderno_id, n=limite)
+    from sato.api import lake
+
+    r = lake.asientos_recientes(cuaderno_id, limite)
     df = pd.DataFrame(r)
     if df.empty:
         return df

@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.cache import cacheado
 
 router = APIRouter(prefix="/cartera", tags=["cartera"])
@@ -58,8 +58,8 @@ def detalle(codigo: str):
         if last:
             expl[tipo] = db.rows("select rango, feature, grupo, valor, shap, descripcion from cartera_explicacion where riesgo_id = :r order by rango",
                                  r=last[-1]["riesgo_id"])
-    siaf = db.rows("select make_date(anio, mes, 1) mes, devengado from siaf_mensual where cui = :cui and anio >= 2017 order by 1", cui=c["cui"]) if c["cui"] else []
-    ib = db.one("select * from infobras_obra where codigo_infobras = :c", c=codigo)
+    siaf = lake.siaf(c["cui"], 2017)
+    ib = lake.infobras(codigo)
     par = db.rows("select fecha_corte, avance_fisico, causal from contraloria_paralizada where codigo_infobras = :c or (cui = :cui and :cui is not null) order by fecha_corte",
                   c=codigo, cui=c["cui"])
     card = (db.one("select valor from configuracion where clave = 'modelo_cartera'") or {}).get("valor")

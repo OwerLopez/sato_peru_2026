@@ -31,7 +31,7 @@ from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import BaseDocTemplate, CondPageBreak, Frame, KeepTogether, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.security import audit
 
 router = APIRouter(tags=["informes"])
@@ -505,9 +505,7 @@ def informe_pdf(cuaderno_id: UUID, request: Request):
         raise HTTPException(409, "La obra no tiene predicciones del modelo activo")
     ult = serie[-1]
     fact = db.rows("select descripcion, grupo, shap from explicacion where prediccion_id = :p order by rango", p=ult["id"])
-    evid = db.rows("""select ev.feature, ev.fuente, ev.fecha, ev.extracto, a.nro_asiento, a.tipo, a.rol, a.archivo_fuente
-                      from evidencia ev left join asiento a on a.id = ev.asiento_id where ev.prediccion_id = :p
-                      order by ev.fecha desc nulls last limit 12""", p=ult["id"])
+    evid = sorted(lake.evidencia(ult["id"]), key=lambda e: (e["fecha"] is None, -(e["fecha"].toordinal() if e["fecha"] else 0)))[:12]
     vistos: set = set()
     evid = [e for e in evid if not ((e["fuente"], e["nro_asiento"], e["extracto"]) in vistos or vistos.add((e["fuente"], e["nro_asiento"], e["extracto"])))]
     sims = db.rows("select descripcion, score_base, score_escenario from simulacion where prediccion_id = :p order by score_escenario", p=ult["id"])

@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.security import audit, current_user, require_role
 
 router = APIRouter(tags=["alertas"])
@@ -55,12 +55,7 @@ def explicacion(prediccion_id: int):
     if not p:
         raise HTTPException(404, "Prediccion no encontrada")
     factores = db.rows("select rango, feature, grupo, valor, shap, descripcion from explicacion where prediccion_id = :id order by rango", id=prediccion_id)
-    evid = db.rows(
-        """select ev.feature, ev.fuente, ev.fecha, ev.referencia, ev.extracto, ev.asiento_id,
-                  a.nro_asiento, a.tipo, a.rol, a.titulo, a.archivo_fuente
-           from evidencia ev left join asiento a on a.id = ev.asiento_id where ev.prediccion_id = :id order by ev.feature, ev.fecha desc""",
-        id=prediccion_id,
-    )
+    evid = lake.evidencia(prediccion_id)
     return {"prediccion": p, "factores": factores, "evidencia": evid}
 
 

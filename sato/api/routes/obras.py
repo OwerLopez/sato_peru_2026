@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.cache import cacheado
 
 router = APIRouter(prefix="/obras", tags=["obras"])
@@ -76,7 +76,7 @@ def detalle(cuaderno_id: UUID):
     )
     if not o:
         raise HTTPException(404, "Obra no encontrada")
-    ib = db.one("select * from infobras_obra where codigo_infobras = :c", c=o["codigo_infobras"]) if o.get("codigo_infobras") else None
+    ib = lake.infobras(o.get("codigo_infobras"))
     par = db.rows("select fecha_corte, avance_fisico, causal from contraloria_paralizada where cui = :cui or codigo_infobras = :ib order by fecha_corte",
                   cui=o.get("cui"), ib=o.get("codigo_infobras"))
     enlaces = []
@@ -93,33 +93,17 @@ def detalle(cuaderno_id: UUID):
 def riesgo(cuaderno_id: UUID):
     """Evolucion temporal: predicciones (backtest as-of y vigente), actividad del cuaderno y ejecucion SIAF."""
     oid = str(cuaderno_id)
-    if not db.one("select 1 x from obra where cuaderno_id = :id", id=oid):
+    obra_ = db.one("select cui from obra where cuaderno_id = :id", id=oid)
+    if not obra_:
         raise HTTPException(404, "Obra no encontrada")
     preds = db.rows(
         """select p.id prediccion_id, p.fecha_corte, p.tipo, p.score, p.nivel, p.alerta, p.y_observado
            from prediccion p join modelo m on m.id = p.modelo_id and m.activo where p.cuaderno_id = :id order by p.fecha_corte""",
         id=oid,
     )
-    actividad = db.rows(
-        """select date_trunc('month', fecha)::date mes, count(*) total,
-                  count(*) filter (where tipo_std = 'AMPLIACION_PLAZO') ampliaciones,
-                  count(*) filter (where tipo_std = 'SUSPENSION_PLAZO') suspensiones,
-                  count(*) filter (where tipo_std = 'ADICIONALES') adicionales,
-                  count(*) filter (where tipo_std in ('VALORIZACION_MENOR_80','CALENDARIO_ACELERADO')) atraso_normativo
-           from asiento where cuaderno_id = :id group by 1 order by 1""",
-        id=oid,
-    )
-    siaf = db.rows(
-        """select make_date(s.anio, s.mes, 1) mes, s.devengado from siaf_mensual s join obra o on o.cui = s.cui
-           where o.cuaderno_id = :id and s.anio >= 2023 order by 1""",
-        id=oid,
-    )
-    eventos = db.rows(
-        """select fecha, tipo, tipo_std, nro_asiento, titulo from asiento where cuaderno_id = :id and tipo_std in
-           ('APERTURA','INICIO_PLAZO','VALORIZACION_MENOR_80','CALENDARIO_ACELERADO','SUSPENSION_PLAZO','RESOLUCION_CONTRATO',
-            'CULMINACION','RECEPCION','CIERRE') order by fecha, nro_asiento""",
-        id=oid,
-    )
+    actividad = lake.actividad_mensual(oid)
+    siaf = lake.siaf(obra_["cui"], 2023)
+    eventos = lake.eventos(oid)
     return {"predicciones": preds, "actividad_mensual": actividad, "siaf_mensual": siaf, "eventos": eventos}
 
 
@@ -133,14 +117,5 @@ def asientos(
     pagina: int = Query(1, ge=1),
     tamanio: int = Query(20, ge=1, le=100),
 ):
-    p = dict(id=str(cuaderno_id), tipo=tipo, q=q, desde=desde, hasta=hasta)
-    where = """where cuaderno_id = :id and (cast(:tipo as text) is null or tipo_std = :tipo)
-      and (cast(:desde as date) is null or fecha >= :desde) and (cast(:hasta as date) is null or fecha <= :hasta)
-      and (cast(:q as text) is null or tsv @@ websearch_to_tsquery('sato.es_unaccent', :q))"""
-    total = db.one(f"select count(*) n from asiento {where}", **p)["n"]
-    items = db.rows(
-        f"""select id, nro_asiento, fecha, fecha_hora, rol, tipo, tipo_std, titulo, descripcion, archivo_fuente from asiento {where}
-            order by fecha desc, nro_asiento desc limit :lim offset :off""",
-        **p, lim=tamanio, off=(pagina - 1) * tamanio,
-    )
+    total, items = lake.asientos(str(cuaderno_id), tipo, q, desde, hasta, tamanio, (pagina - 1) * tamanio)
     return {"total": total, "pagina": pagina, "items": items}

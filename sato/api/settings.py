@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,14 @@ class Settings(BaseSettings):
     # servicio local de inferencia del asistente (python -m sato.rag.servicio); vacío = asistente no disponible
     asistente_url: str = ""
     asistente_timeout: float = 180.0
+    # proveedor del modelo de lenguaje del asistente: "local" (servicio con Qwen en GPU, asistente_url) o "gemini" (API de Google)
+    llm_proveedor: str = "local"
+    gemini_api_key: str = Field("", validation_alias=AliasChoices("SATO_GEMINI_API_KEY", "GEMINI_API_KEY"))
+    gemini_modelo: str = "gemini-2.5-flash"
+    # consultas al asistente por IP y dia (protege la cuota gratuita del proveedor)
+    asistente_cuota_dia: int = 40
+    # lakehouse: URL base del Release con los Parquet (o carpeta local); vacío = tablas voluminosas en PostgreSQL
+    lake_url: str = ""
 
     @property
     def cors_list(self) -> list[str]:
