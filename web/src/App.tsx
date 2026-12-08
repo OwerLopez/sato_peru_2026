@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, ChevronDown, Database, ExternalLink, FileText, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, ChevronDown, Database, ExternalLink, FileText, HardHat, Handshake, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -11,7 +11,10 @@ import { CargandoPagina, LimiteDeError, Vacio } from './components/ui'
 import { ESTATICO } from './estatico'
 
 // Cada página se descarga al visitarla: el mapa y los gráficos no se cargan en pantallas que no los usan
+const Actores = lazy(() => import('./pages/Actores'))
+const ActorDetalle = lazy(() => import('./pages/ActorDetalle'))
 const AsistentePagina = lazy(() => import('./pages/Asistente'))
+const EvaluarContratacion = lazy(() => import('./pages/EvaluarContratacion'))
 const Buscar = lazy(() => import('./pages/Buscar'))
 const Cartera = lazy(() => import('./pages/Cartera'))
 const CarteraDetalle = lazy(() => import('./pages/CarteraDetalle'))
@@ -26,16 +29,27 @@ const Panorama = lazy(() => import('./pages/Panorama'))
 const Sistema = lazy(() => import('./pages/Sistema'))
 const Suscribirse = lazy(() => import('./pages/Suscribirse'))
 
-// Lo que usa a diario quien supervisa obras va primero; el análisis técnico y la transparencia quedan en un grupo plegable
+// Organizada por tarea: vigilar las obras, conocer a los actores y consultar la norma. El análisis técnico y la
+// transparencia quedan en un grupo plegable.
 const NAV = [
   {
-    grupo: 'Supervisión',
+    grupo: 'Supervisar obras',
     items: [
       { to: '/', label: 'Panorama', icono: LayoutDashboard, end: true },
-      { to: '/obras', label: 'Obras en alerta', icono: FileText },
+      { to: '/obras', label: 'Alertas del cuaderno', icono: FileText },
       { to: '/cartera', label: 'Cartera nacional', icono: Building2 },
-      { to: '/asistente', label: 'Asistente normativo', icono: BookOpenCheck },
     ],
+  },
+  {
+    grupo: 'Conocer a los actores',
+    items: [
+      { to: '/actores', label: 'Entidades y contratistas', icono: HardHat },
+      { to: '/evaluar', label: 'Evaluar una contratación', icono: Handshake },
+    ],
+  },
+  {
+    grupo: 'Consultar la norma',
+    items: [{ to: '/asistente', label: 'Asistente normativo', icono: BookOpenCheck }],
   },
   {
     grupo: 'Análisis y transparencia',
@@ -59,10 +73,10 @@ function EnlaceNav({ n, alNavegar }: { n: ItemNav; alNavegar?: () => void }) {
       end={n.end}
       onClick={alNavegar}
       className={({ isActive }) =>
-        `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.95rem] font-semibold transition-colors duration-150 ${
+        `relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[0.95rem] font-semibold transition-colors duration-150 ${
           isActive
-            ? 'bg-marca-50 text-marca-800 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-marca-600'
-            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+            ? 'bg-white/10 text-white before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-senal'
+            : 'text-marca-100 hover:bg-white/5 hover:text-white'
         }`
       }
     >
@@ -79,13 +93,13 @@ function Logo({ className = 'size-9' }: { className?: string }) {
   return <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className={className} />
 }
 
-function Marca({ compacta }: { compacta?: boolean }) {
+function Marca({ compacta, oscura }: { compacta?: boolean; oscura?: boolean }) {
   return (
     <NavLink to="/" className="flex items-center gap-3 rounded-lg">
       <Logo className={compacta ? 'size-8' : 'size-10'} />
       <span className="leading-tight">
-        <span className="block font-display text-lg font-bold tracking-tight text-marca-950">SATO</span>
-        {!compacta && <span className="block text-xs font-medium text-slate-600">Alerta temprana de obras públicas</span>}
+        <span className={`block font-display text-xl font-bold ${oscura ? 'text-white' : 'text-tinta'}`}>SATO</span>
+        {!compacta && <span className={`block text-xs font-medium ${oscura ? 'text-marca-200' : 'text-slate-600'}`}>Alerta temprana de obras públicas</span>}
       </span>
     </NavLink>
   )
@@ -99,17 +113,17 @@ function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
   })
   const estado = useEstado()
   return (
-    <div className="flex h-full flex-col">
-      <div className="px-5 pt-5 pb-4">
-        <Marca />
+    <div className="flex h-full flex-col bg-tinta text-white">
+      <div className="border-b border-tinta-linea px-5 pt-5 pb-4">
+        <Marca oscura />
       </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2" aria-label="Navegación principal">
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Navegación principal">
         {NAV.map((g) =>
           'plegable' in g ? (
             <GrupoPlegable key={g.grupo} titulo={g.grupo} items={g.items} alNavegar={alNavegar} />
           ) : (
             <div key={g.grupo}>
-              <div className="etiqueta px-3 pb-2">{g.grupo}</div>
+              <div className="px-3 pb-1.5 text-xs font-semibold text-marca-300">{g.grupo}</div>
               <ul className="space-y-0.5">
                 {g.items.map((n) => (
                   <li key={n.to}>
@@ -121,20 +135,20 @@ function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
           ),
         )}
       </nav>
-      <div className="m-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
-        <div className="font-semibold text-slate-900">Datos al corte</div>
-        <dl className="mt-1 space-y-0.5 text-slate-600">
+      <div className="m-3 rounded-md border border-tinta-linea bg-tinta-claro p-3.5 text-sm">
+        <div className="font-semibold text-white">Datos al corte</div>
+        <dl className="mt-1 space-y-0.5 text-marca-200">
           <div className="flex justify-between gap-2">
             <dt>Cuaderno digital</dt>
-            <dd className="num font-medium text-slate-800">{r.data ? fmtFecha(r.data.fecha_corte_cuaderno) : '…'}</dd>
+            <dd className="num font-medium text-white">{r.data ? fmtFecha(r.data.fecha_corte_cuaderno) : '…'}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>Cartera INFOBRAS</dt>
-            <dd className="num font-medium text-slate-800">{r.data ? fmtFecha(r.data.fecha_corte_cartera) : '…'}</dd>
+            <dd className="num font-medium text-white">{r.data ? fmtFecha(r.data.fecha_corte_cartera) : '…'}</dd>
           </div>
         </dl>
         {estado.data && (
-          <NavLink to="/sistema" onClick={alNavegar} className="mt-2.5 flex items-center gap-2 border-t border-slate-200 pt-2.5 font-semibold text-marca-800 hover:underline">
+          <NavLink to="/sistema" onClick={alNavegar} className="mt-2.5 flex items-center gap-2 border-t border-tinta-linea pt-2.5 font-semibold text-marca-100 hover:text-white hover:underline">
             <span className={`size-2.5 rounded-full ${ESTADO_PUNTO[estado.data.estado]}`} aria-hidden />
             Sistema: {ESTADO_TEXTO[estado.data.estado].toLowerCase()}
           </NavLink>
@@ -154,7 +168,7 @@ function GrupoPlegable({ titulo, items, alNavegar }: { titulo: string; items: It
     <div>
       <button
         type="button"
-        className="etiqueta flex w-full items-center justify-between rounded-md px-3 pb-2 text-left hover:text-slate-900"
+        className="flex w-full items-center justify-between rounded-md px-3 pb-1.5 text-left text-xs font-semibold text-marca-300 hover:text-white"
         aria-expanded={abierto}
         onClick={() => {
           localStorage.setItem('sato:nav-analisis', abierto ? '0' : '1')
@@ -216,7 +230,7 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null)
   const buscando = abiertoEn === pathname
   return (
-    <header role="banner" style={{ zIndex: 'var(--z-cabecera)' }} className="sticky top-0 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header role="banner" style={{ zIndex: 'var(--z-cabecera)' }} className="sticky top-0 border-b border-linea bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
       <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
         <button className="btn-fantasma size-10 p-0 lg:hidden" onClick={abrirMenu} aria-label="Abrir menú">
           <Menu className="size-5" />
@@ -294,12 +308,12 @@ const PORTALES = [
 
 function Pie() {
   return (
-    <footer className="mt-10 border-t border-slate-200 bg-white">
+    <footer className="mt-10 border-t border-linea bg-white">
       <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 py-8 text-sm text-slate-600 sm:px-6 md:grid-cols-3 lg:px-8">
         <div>
           <div className="flex items-center gap-2.5">
             <Logo className="size-8" />
-            <span className="font-display text-base font-bold text-marca-950">SATO</span>
+            <span className="font-display text-lg font-bold text-tinta">SATO</span>
           </div>
           <p className="mt-3 leading-relaxed">
             Sistema de alerta temprana de atraso en obras públicas construido solo con datos abiertos oficiales. Las estimaciones son probabilísticas: sirven para priorizar la supervisión y no
@@ -370,9 +384,8 @@ function Pagina({ children }: { children: ReactNode }) {
   }, [pathname, inicial])
   return (
     <LimiteDeError key={pathname}>
-      <div className="animate-aparecer">
-        <Suspense fallback={<CargandoPagina />}>{children}</Suspense>
-      </div>
+      {/* sin animación de entrada: el contenido aparece en cuanto llega, nunca se muestra atenuado */}
+      <Suspense fallback={<CargandoPagina />}>{children}</Suspense>
     </LimiteDeError>
   )
 }
@@ -388,7 +401,7 @@ export default function App() {
       >
         Saltar al contenido principal
       </a>
-      <div className="no-imprimir bg-marca-950 text-marca-100">
+      <div className="no-imprimir border-b-2 border-senal bg-marca-950 text-marca-100">
         <p className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-1.5 text-xs sm:px-6">
           <span className="font-semibold text-white">Prototipo de investigación</span>
           <span aria-hidden>·</span>
@@ -406,16 +419,16 @@ export default function App() {
         </p>
       </div>
       <div className="flex">
-        <aside style={{ zIndex: 'var(--z-lateral)' }} className="sticky top-0 hidden h-screen w-72 shrink-0 border-r border-slate-200 bg-white lg:block">
+        <aside style={{ zIndex: 'var(--z-lateral)' }} className="sticky top-0 hidden h-screen w-72 shrink-0 bg-tinta lg:block">
           <Navegacion />
         </aside>
         <Dialog.Root open={menu} onOpenChange={setMenu}>
           <Dialog.Portal>
-            <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 bg-slate-900/40 lg:hidden" />
-            <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className="fixed inset-y-0 left-0 w-80 max-w-[88vw] animate-aparecer bg-white shadow-2xl lg:hidden">
+            <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 bg-tinta/40 lg:hidden" />
+            <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className="fixed inset-y-0 left-0 w-80 max-w-[88vw] animate-deslizar bg-tinta shadow-2xl lg:hidden">
               <Dialog.Title className="sr-only">Menú</Dialog.Title>
               <Dialog.Description className="sr-only">Navegación principal de SATO</Dialog.Description>
-              <Dialog.Close className="btn-fantasma absolute top-4 right-3 size-10 p-0" aria-label="Cerrar menú">
+              <Dialog.Close className="absolute top-4 right-3 grid size-10 place-items-center rounded-md text-marca-100 hover:bg-white/10" aria-label="Cerrar menú">
                 <X className="size-5" />
               </Dialog.Close>
               <Navegacion alNavegar={() => setMenu(false)} />
@@ -424,7 +437,7 @@ export default function App() {
         </Dialog.Root>
         <div className="flex min-w-0 flex-1 flex-col">
           <BarraSuperior abrirMenu={() => setMenu(true)} />
-          <main id="contenido" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-[1440px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+          <main id="contenido" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-[1440px] flex-1 px-4 pt-6 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-8">
             <Pagina>
               <Routes>
                 <Route path="/" element={<Panorama />} />
@@ -438,6 +451,9 @@ export default function App() {
                 <Route path="/modelo" element={<Navigate to="/laboratorio" replace />} />
                 <Route path="/alertas" element={<Navigate to="/obras?nivel=ALTO" replace />} />
                 <Route path="/asistente" element={<AsistentePagina />} />
+                <Route path="/actores" element={<Actores />} />
+                <Route path="/actores/:tipo/:clave" element={<ActorDetalle />} />
+                <Route path="/evaluar" element={<EvaluarContratacion />} />
                 <Route path="/fuentes" element={<Fuentes />} />
                 <Route path="/sistema" element={<Sistema />} />
                 <Route path="/guia" element={<Guia />} />

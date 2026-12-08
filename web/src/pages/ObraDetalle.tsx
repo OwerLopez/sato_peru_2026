@@ -79,6 +79,7 @@ export default function ObraDetalle() {
   const cal = useCalibracion()
   const [sel, setSel] = useState<number | null>(null)
   const [tab, setTab] = useState('factores')
+  const [nombreCompleto, setNombreCompleto] = useState(false)
   const preds = r.data?.predicciones ?? []
   const pid = sel ?? preds.at(-1)?.prediccion_id ?? null
   const ex = useQuery({ queryKey: ['exp', pid], queryFn: () => api<Explicacion>(`/predicciones/${pid}`), enabled: pid !== null })
@@ -93,9 +94,16 @@ export default function ObraDetalle() {
       <div>
         <Migas items={[{ a: '/obras', l: 'Alertas del cuaderno' }, { l: 'Ficha de la obra' }]} />
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-slate-900 sm:text-2xl" title={o.denominacion}>
-            {nombreObra(o.denominacion)}
-          </h1>
+          <div className="max-w-4xl">
+            <h1 className={`font-display text-xl leading-snug font-semibold text-tinta sm:text-2xl ${nombreCompleto ? '' : 'line-clamp-3'}`}>
+              {nombreObra(o.denominacion)}
+            </h1>
+            {nombreObra(o.denominacion).length > 160 && (
+              <button type="button" className="mt-1 text-sm font-semibold text-marca-700 hover:underline" aria-expanded={nombreCompleto} onClick={() => setNombreCompleto((v) => !v)}>
+                {nombreCompleto ? 'Ver nombre abreviado' : 'Ver nombre completo'}
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             {o.score !== null && (
               <a href={urlPdf(o.cuaderno_id)} className="btn-primario">
@@ -315,7 +323,7 @@ function ListaEvidencia({ items }: { items: Evidencia[] }) {
   return (
     <ul className="space-y-2">
       {items.map((e, i) => (
-        <li key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+        <li key={i} className="rounded-lg border border-linea p-3 text-sm">
           <div className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-500">
             <span className="font-medium text-slate-700">{e.fuente === 'ASIENTO' ? `Asiento N° ${e.nro_asiento}` : (FUENTE_EVIDENCIA[e.fuente] ?? e.fuente)}</span>
             {e.tipo && <span>{e.tipo}</span>}
@@ -422,7 +430,7 @@ function Evolucion({ r, loading, fechaAtraso }: { r?: Riesgo; loading: boolean; 
         {(r?.eventos ?? []).length === 0 ? (
           <p className="text-sm text-slate-500">Sin hitos registrados.</p>
         ) : (
-          <ol className="relative space-y-3 border-l border-slate-200 pl-4">
+          <ol className="relative space-y-3 border-l border-linea pl-4">
             {r!.eventos.map((e, i) => (
               <li key={i} className="text-sm">
                 <span className={`absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-2 ring-white ${HITOS_CRITICOS.includes(e.tipo_std) ? 'bg-alto' : 'bg-slate-300'}`} />
@@ -478,7 +486,7 @@ function DatosObra({ d }: { d: Detalle }) {
           <ul className="space-y-2">
             {d.enlaces.filter((e) => urlSegura(e.url)).map((e) => (
               <li key={e.url}>
-                <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
+                <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-linea px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
                   {e.fuente}
                   <ExternalLink className="size-4 text-slate-400" />
                 </a>

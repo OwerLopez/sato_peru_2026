@@ -99,6 +99,11 @@ export const GLOSARIO = {
     termino: 'Conciliación de registros',
     definicion: 'Cuenta de filas de cada fuente: cuántas llegaron, cuántas se cargaron y cuántas se descartaron y por qué. Permite comprobar que no se pierden registros sin explicación.',
   },
+  perfil_actor: {
+    termino: 'Perfil de entidad o contratista',
+    definicion:
+      'Historial de las obras INFOBRAS de una entidad o de una contratista (por RUC): cuántas terminaron con retraso significativo frente al promedio nacional. Se clasifica como mejor o peor que el promedio solo cuando el intervalo de confianza de Wilson al 95 % no incluye la tasa nacional; con menos de 5 obras terminadas no se clasifica.',
+  },
 } as const
 
 export type Termino = keyof typeof GLOSARIO

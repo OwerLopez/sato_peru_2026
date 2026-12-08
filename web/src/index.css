@@ -2,15 +2,19 @@
 @import "leaflet/dist/leaflet.css";
 
 /*
-  Sistema de diseño de SATO: estilo "accesible e institucional" para una plataforma pública.
-  - Texto base de 16 px; texto secundario con contraste de 7:1 o más sobre blanco (WCAG AAA para texto normal).
-  - Azul institucional para acciones y navegación; rojo, ámbar y verde reservados para el nivel de riesgo
-    (siempre acompañados de texto o ícono, nunca solo color).
-  - Títulos y cifras en Lexend (diseñada para facilitar la lectura); texto en Source Sans 3.
+  Sistema de diseño de SATO: "plano y señal", tomado del mundo de la obra pública.
+  - Tinta de plano (azul profundo) para la estructura: barra lateral, títulos y el cartel de obra del panorama.
+  - Azul plano para acciones y enlaces; concreto (gris frío) como fondo y líneas.
+  - Amarillo de señalización solo como marcador: elemento activo, foco del teclado y la franja del cartel. Nunca como texto
+    sobre blanco (no alcanza contraste).
+  - Rojo, ámbar y verde reservados para el nivel de riesgo, siempre con texto o ícono (nunca solo color).
+  - Títulos y cifras en Barlow Semi Condensed (la letra condensada de los carteles y la señalización vial);
+    texto en Public Sans (la del sistema de diseño de gobierno de EE. UU., pensada para servicios públicos).
+  - Texto base de 16 px; texto secundario con contraste de 7:1 o más sobre blanco.
 */
 @theme {
-  --font-sans: "Source Sans 3 Variable", "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: "Lexend Variable", "Lexend", "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans Variable", "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* escala tipográfica: el mínimo de lectura es 13 px (etiquetas); el texto corriente, 15-16 px */
   --text-xs: 0.8125rem;
@@ -20,18 +24,33 @@
   --text-base: 1rem;
   --text-base--line-height: 1.6rem;
 
-  /* azul institucional (acciones, navegación, datos de la marca) */
-  --color-marca-50: #eff6fc;
-  --color-marca-100: #dbeaf7;
-  --color-marca-200: #b7d4ee;
-  --color-marca-300: #86b6df;
-  --color-marca-400: #4b91cb;
-  --color-marca-500: #1f72b4;
-  --color-marca-600: #135c98;
-  --color-marca-700: #0f4c7f;
-  --color-marca-800: #0e3f68;
-  --color-marca-900: #0d2f4d;
-  --color-marca-950: #0a1c30;
+  /* azul plano (acciones, navegación, datos de la marca) */
+  --color-marca-50: #eef4fa;
+  --color-marca-100: #d9e6f2;
+  --color-marca-200: #b3cce4;
+  --color-marca-300: #84acd2;
+  --color-marca-400: #4f87bc;
+  --color-marca-500: #2c6ba6;
+  --color-marca-600: #1f5f99;
+  --color-marca-700: #194e80;
+  --color-marca-800: #153f68;
+  --color-marca-900: #102f4f;
+  --color-marca-950: #0b1f33;
+
+  /* tinta de plano: estructura (barra lateral, cartel de obra) */
+  --color-tinta: #0f2a44;
+  --color-tinta-claro: #1c3a58;
+  --color-tinta-linea: #2b4a69;
+
+  /* amarillo de señalización: solo marcadores; la variante oscura es la única apta para texto */
+  --color-senal: #f5b700;
+  --color-senal-suave: #fff6d6;
+  --color-senal-oscuro: #7a5900;
+
+  /* concreto: fondo y líneas */
+  --color-fondo: #eef0ee;
+  --color-concreto: #e3e7e4;
+  --color-linea: #d3d8d5;
 
   /* grises con contraste AAA para el texto secundario */
   --color-slate-500: #4b5a6d;
@@ -42,10 +61,8 @@
   --color-alto-suave: #fef3f2;
   --color-medio: #a64106;
   --color-medio-suave: #fff8eb;
-  --color-bajo: #067647;
+  --color-bajo: #0b7046;
   --color-bajo-suave: #ecfdf3;
-
-  --color-fondo: #f4f6f9;
 
   --animate-aparecer: aparecer 160ms ease-out;
   --animate-deslizar: deslizar 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -81,16 +98,17 @@ body {
   @apply bg-fondo text-base text-slate-800 antialiased;
   font-feature-settings: "kern", "liga";
 }
-h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: 0; }
 /* foco visible de 3 px en todo control (teclado) */
-:focus-visible { outline: 3px solid var(--color-marca-600); outline-offset: 2px; border-radius: 4px; }
+/* foco: anillo azul con borde amarillo de señal, visible sobre fondo claro y sobre la tinta de la barra lateral */
+:focus-visible { outline: 3px solid var(--color-senal); outline-offset: 2px; border-radius: 4px; box-shadow: 0 0 0 5px var(--color-marca-800); }
 .num { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--color-marca-100); color: var(--color-marca-950); }
 
 @layer components {
-  .tarjeta { @apply rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)]; }
-  .etiqueta { @apply text-xs font-semibold tracking-[0.04em] text-slate-600 uppercase; }
-  .titulo-pagina { @apply font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.75rem] sm:leading-tight; }
+  .tarjeta { @apply rounded-lg border border-linea bg-white; }
+  .etiqueta { @apply text-sm font-semibold text-slate-600; }
+  .titulo-pagina { @apply font-display text-[1.75rem] leading-tight font-semibold text-tinta sm:text-[2.125rem]; }
   .subtitulo-pagina { @apply mt-1.5 max-w-3xl text-base leading-relaxed text-slate-600; }
   .enlace { @apply font-semibold text-marca-700 underline decoration-marca-300 underline-offset-3 transition-colors hover:text-marca-900 hover:decoration-marca-700; }
 
@@ -102,7 +120,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   select.entrada { @apply pr-8; }
 
   .tabla { @apply w-full border-separate border-spacing-0 text-sm; }
-  .tabla th { @apply sticky top-0 z-[1] border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold tracking-[0.03em] text-slate-600 uppercase; }
+  .tabla th { @apply sticky top-0 z-[1] border-b border-linea bg-[#f6f7f6] px-3 py-2.5 text-left text-sm font-semibold text-slate-600; }
   .tabla td { @apply border-b border-slate-100 px-3 py-3 align-middle; }
   .tabla tbody tr { @apply transition-colors duration-150; }
   .tabla tbody tr:hover td { @apply bg-marca-50/50; }
@@ -112,15 +130,15 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   .segmento > button { @apply rounded-md px-3 py-1.5 font-semibold text-slate-600 transition-colors duration-150 hover:text-slate-900; }
   .segmento > button[data-activo="true"] { @apply bg-white text-marca-800 shadow-sm ring-1 ring-slate-200; }
 
-  .pestanas { @apply flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200; scrollbar-width: none; }
+  .pestanas { @apply flex gap-1 overflow-x-auto overflow-y-hidden border-b border-linea; scrollbar-width: none; }
   .pestana { @apply -mb-px shrink-0 border-b-[3px] border-transparent px-3.5 py-3 text-sm font-semibold whitespace-nowrap text-slate-600 transition-colors duration-150 hover:text-slate-900; }
-  .pestana[data-state="active"] { @apply border-marca-600 text-marca-800; }
+  .pestana[data-state="active"] { @apply border-senal text-tinta; }
 
   .esqueleto { @apply animate-brillo rounded-md bg-slate-200/70; }
 }
 
 /* Mapa: fondo cartográfico en grises para que solo los puntos de riesgo lleven color */
-.leaflet-container { font-family: inherit; background: #eef2f6; }
+.leaflet-container { font-family: inherit; background: #e9ecea; }
 .mapa-sobrio .leaflet-tile-pane { filter: grayscale(1) contrast(0.92) brightness(1.04); }
 .leaflet-control-zoom a { color: var(--color-slate-800, #1e293b) !important; }
 
@@ -150,21 +168,25 @@ button, [role="button"], a[href], select, summary, label[for] { cursor: pointer;
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #4b5a6d; }
 }
 
-/* Quipu, la mascota del asistente: parpadeo, leve flotación y entrada del panel (sin movimiento si el usuario lo pide) */
+/* Quipu, la mascota del asistente: parpadeo y entrada del panel (sin movimiento si el usuario lo pide) */
 @keyframes quipu-parpadeo {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.1); }
 }
-@keyframes quipu-flotar {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+/* Cartel de obra: la cuadrícula de plano solo vive aquí (un único elemento con carácter en toda la interfaz) */
+.cartel {
+  background-color: var(--color-tinta);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
 }
+
 @keyframes quipu-subir {
   from { opacity: 0; transform: translateY(16px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 .quipu-ojos { transform-box: fill-box; transform-origin: center; animation: quipu-parpadeo 4.5s infinite; }
-.quipu-boton { animation: quipu-flotar 3.2s ease-in-out infinite; }
-.quipu-boton:hover, .quipu-boton:focus-visible { animation-play-state: paused; }
 .quipu-panel { animation: quipu-subir 200ms cubic-bezier(0.22, 1, 0.36, 1); }
 .quipu-burbuja { animation: quipu-subir 260ms cubic-bezier(0.22, 1, 0.36, 1); }

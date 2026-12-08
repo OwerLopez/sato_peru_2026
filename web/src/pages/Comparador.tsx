@@ -24,7 +24,7 @@ type Orden = { c: Col; asc: boolean }
 function Th({ c, children, right, orden, setOrden }: { c: Col; children: ReactNode; right?: boolean; orden: Orden; setOrden: (o: Orden) => void }) {
   return (
     <th className={right ? 'text-right' : ''} aria-sort={orden.c === c ? (orden.asc ? 'ascending' : 'descending') : 'none'}>
-      <button className={`inline-flex items-center gap-1 uppercase ${right ? 'flex-row-reverse' : ''}`} onClick={() => setOrden({ c, asc: orden.c === c ? !orden.asc : c === 'clave' })}>
+      <button className={`inline-flex items-center gap-1 ${right ? 'flex-row-reverse' : ''}`} onClick={() => setOrden({ c, asc: orden.c === c ? !orden.asc : c === 'clave' })}>
         {children}
         {orden.c === c && (orden.asc ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
       </button>

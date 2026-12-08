@@ -74,7 +74,7 @@ export default function CarteraDetalle() {
       <div>
         <Migas items={[{ a: '/cartera', l: 'Cartera nacional' }, { l: 'Ficha de la obra' }]} />
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-slate-900 sm:text-2xl" title={o.nombre}>
+          <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-tinta sm:text-2xl" title={o.nombre}>
             {nombreObra(o.nombre)}
           </h1>
           {o.cuaderno_id && (
@@ -253,7 +253,7 @@ export default function CarteraDetalle() {
                 <ul className="space-y-2">
                   {d.enlaces.filter((e) => urlSegura(e.url)).map((e) => (
                     <li key={e.url}>
-                      <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
+                      <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-linea px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
                         {e.fuente}
                         <ExternalLink className="size-4 text-slate-400" />
                       </a>

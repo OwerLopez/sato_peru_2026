@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Building2, CalendarDays, ChevronRight, Coins, FileText, MapPin, Printer, Wallet } from 'lucide-react'
+import { ArrowRight, Building2, ChevronRight, Coins, FileText, Printer, Wallet } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useMemo, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip as MapTip, useMap } from 'react-leaflet'
@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { api, fmtDec, fmtFecha, fmtMes, fmtMillones, fmtNum, montoPartes, nombreObra, qs, titulo, useCalibracion, type Nivel } from '../api'
 import { useAmbito } from '../ambito'
 import { VistaPreviaCuaderno } from '../components/Factores'
-import { CargandoPagina, Cargando, EncabezadoPagina, ErrorMsg, InfoTip, Kpi, NivelBadge, Panel, Seccion, Segmentado, Tendencia, Vacio } from '../components/ui'
+import { CargandoPagina, Cargando, ErrorMsg, InfoTip, Kpi, NivelBadge, Panel, Seccion, Segmentado, Tendencia, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
 
@@ -98,7 +98,7 @@ function Mapa({ departamento }: { departamento: string | null }) {
   const orden: Record<string, number> = { BAJO: 0, MEDIO: 1, ALTO: 2 }
   const dibujo = [...visibles].sort((a, b) => (orden[a.nivel ?? 'BAJO'] ?? 0) - (orden[b.nivel ?? 'BAJO'] ?? 0))
   return (
-    <div className="mapa-sobrio relative h-full min-h-[440px] overflow-hidden rounded-lg border border-slate-200">
+    <div className="mapa-sobrio relative h-full min-h-[440px] overflow-hidden rounded-lg border border-linea">
       {(mc.isLoading || mk.isLoading) && <div className="esqueleto absolute inset-0 z-[500]" />}
       <MapContainer center={[-9.2, -75.0]} zoom={5} scrollWheelZoom={false} preferCanvas className="h-full w-full">
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -247,8 +247,8 @@ function Prioridad({ departamento, total }: { departamento: string | null; total
       <Panel abierto={!!selK} onClose={() => setSelK(null)} titulo="Vista previa del riesgo" subtitulo="Cartera INFOBRAS: probabilidad de terminar con retraso significativo">
         {selK && (
           <div className="space-y-5">
-            <div className="font-display text-base font-semibold text-slate-900">{nombreObra(selK.nombre)}</div>
-            <div className="rounded-xl border border-slate-200 p-4">
+            <div className="font-display text-base font-semibold text-tinta">{nombreObra(selK.nombre)}</div>
+            <div className="rounded-xl border border-linea p-4">
               <NivelBadge nivel={selK.nivel} score={selK.score} />
               <p className="mt-2 text-sm text-slate-700">
                 Estimación del modelo {selK.modelo === 'seguimiento' ? 'de seguimiento mensual (incluye la ejecución del gasto)' : 'al inicio de la obra'}. Fin programado:{' '}
@@ -290,7 +290,7 @@ function Distribucion({ datos, departamento }: { datos: Resumen['distribucion'];
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={COLORES.rejilla} />
               <XAxis type="number" tick={{ fontSize: 12 }} />
               <YAxis dataKey="ambito" type="category" tick={{ fontSize: 12 }} width={116} interval={0} />
-              <Tooltip cursor={{ fill: '#eef3f8' }} />
+              <Tooltip cursor={{ fill: '#eef0ee' }} />
               <Legend wrapperStyle={{ fontSize: 13 }} />
               <Bar isAnimationActive={false} dataKey="evaluadas" name="Obras evaluadas" fill={SERIE[0]} radius={[0, 4, 4, 0]} />
               <Bar isAnimationActive={false} dataKey="alto" name="En riesgo alto" fill={COLOR_NIVEL.ALTO} radius={[0, 4, 4, 0]} />
@@ -298,7 +298,7 @@ function Distribucion({ datos, departamento }: { datos: Resumen['distribucion'];
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="max-h-[440px] overflow-auto rounded-lg border border-slate-200">
+        <div className="max-h-[440px] overflow-auto rounded-lg border border-linea">
           <table className="tabla">
             <thead>
               <tr>
@@ -393,7 +393,7 @@ function Confiabilidad({ historico }: { historico: Resumen['historico'] }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-200">
+            <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-linea">
               <table className="tabla">
                 <thead>
                   <tr>
@@ -422,12 +422,102 @@ function Confiabilidad({ historico }: { historico: Resumen['historico'] }) {
   )
 }
 
-function Meta({ icono, children }: { icono: React.ReactNode; children: React.ReactNode }) {
+/**
+ * Cartel de obra: la portada del panorama toma la forma del cartel que toda obra pública exhibe en su frente
+ * (tinta de plano, franja amarilla de señal y una ficha con los datos de la obra). Es el único elemento con carácter
+ * de la interfaz; el resto se mantiene sobrio.
+ */
+function Cartel({ d, ambito, departamento }: { d: Resumen; ambito: string; departamento: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-slate-700">
-      {icono}
-      {children}
-    </span>
+    <section aria-labelledby="titulo-panorama" className="cartel overflow-hidden rounded-lg border-t-[6px] border-senal text-white">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="p-5 sm:p-7">
+          <h1 id="titulo-panorama" className="font-display text-xl font-semibold text-marca-200">
+            Panorama de riesgo de {departamento ? titulo(departamento) : 'todo el Perú'}
+          </h1>
+          <p className="mt-3 max-w-3xl font-display text-[1.75rem] leading-[1.15] font-semibold sm:text-[2.5rem]">
+            <span className="num text-senal">{fmtNum(d.cuaderno.alto)}</span> obras en ejecución pueden registrar un atraso formal en los próximos 60 días
+          </p>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-marca-100">
+            Además, <b className="num text-white">{fmtNum(d.cartera.alto)}</b> obras de la cartera INFOBRAS tienen riesgo alto de terminar con retraso significativo en {ambito}. Son
+            estimaciones para decidir qué supervisar primero, no certezas.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link to="/obras?nivel=ALTO" className="inline-flex h-11 items-center gap-2 rounded-md bg-senal px-4 font-semibold text-tinta transition-colors hover:bg-[#ffc81a]">
+              Revisar las {fmtNum(d.cuaderno.alto)} alertas
+            </Link>
+            <Link
+              to="/cartera?nivel=ALTO&estado=ACTIVA"
+              className="inline-flex h-11 items-center gap-2 rounded-md px-4 font-semibold text-white ring-1 ring-white/40 transition-colors ring-inset hover:bg-white/10"
+            >
+              Ver la cartera en riesgo alto
+            </Link>
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-px border-t border-tinta-linea bg-tinta-linea text-sm lg:grid-cols-1 lg:border-t-0 lg:border-l">
+          {[
+            ['Ámbito', departamento ? titulo(departamento) : 'Todo el Perú'],
+            ['Cuaderno de obra digital', `al ${fmtFecha(d.fecha_corte_cuaderno)}`],
+            ['Cartera INFOBRAS', `al ${fmtFecha(d.fecha_corte_cartera)}`],
+            ['Obras en ejecución evaluadas', fmtNum(d.consolidado.obras)],
+          ].map(([l, v]) => (
+            <div key={l} className="bg-tinta px-5 py-3.5">
+              <dt className="text-marca-300">{l}</dt>
+              <dd className="num mt-0.5 font-display text-lg font-semibold">{v}</dd>
+            </div>
+          ))}
+          <div className="col-span-2 hidden bg-tinta px-5 py-3 lg:col-span-1 lg:block">
+            <button className="inline-flex items-center gap-2 text-sm font-semibold text-marca-100 hover:text-white" onClick={() => window.print()}>
+              <Printer className="size-4" aria-hidden />
+              Imprimir este resumen
+            </button>
+          </div>
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+const ROLES = [
+  { rol: 'Supervisión e inspección', texto: 'Qué obras revisar esta semana y por qué', a: '/obras?nivel=ALTO' },
+  { rol: 'Órgano de control', texto: 'Entidades con más retrasos que el promedio', a: '/actores?clasificacion=PEOR&activas=1' },
+  { rol: 'Entidad contratante', texto: 'Historial de una contratista antes de firmar', a: '/evaluar' },
+  { rol: 'Constructora', texto: 'Cómo terminan las obras de una entidad', a: '/actores' },
+  { rol: 'Ciudadanía', texto: 'Obras en riesgo cerca de usted', a: '/cartera?estado=ACTIVA' },
+]
+
+/** Entrada por perfil de usuario: cada quien llega directo a lo suyo. Se puede ocultar y queda guardado. */
+function PorRol() {
+  const [oculto, setOculto] = useState(() => localStorage.getItem('sato:roles') === 'oculto')
+  if (oculto) return null
+  return (
+    <section aria-labelledby="titulo-roles" className="tarjeta p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="titulo-roles" className="font-display text-xl font-semibold text-tinta">
+          ¿Qué viene a hacer?
+        </h2>
+        <button
+          type="button"
+          className="text-sm font-semibold text-slate-600 hover:text-slate-900 hover:underline"
+          onClick={() => {
+            localStorage.setItem('sato:roles', 'oculto')
+            setOculto(true)
+          }}
+        >
+          Ocultar
+        </button>
+      </div>
+      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        {ROLES.map((r) => (
+          <li key={r.rol}>
+            <Link to={r.a} className="group flex h-full flex-col rounded-md border border-linea px-3.5 py-3 transition-colors hover:border-tinta hover:bg-[#f6f7f6]">
+              <span className="font-semibold text-tinta">{r.rol}</span>
+              <span className="mt-0.5 text-sm text-slate-600">{r.texto}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -443,38 +533,8 @@ export default function Panorama() {
   const serieAlertas = d.historico.map((h) => h.alertas)
   return (
     <div className="space-y-6">
-      <EncabezadoPagina
-        titulo="Panorama de riesgo"
-        antes={
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Meta icono={<MapPin className="size-3.5 text-marca-600" aria-hidden />}>{departamento ? titulo(departamento) : 'Todo el Perú'}</Meta>
-            <Meta icono={<CalendarDays className="size-3.5 text-marca-600" aria-hidden />}>Cuaderno digital al {fmtFecha(d.fecha_corte_cuaderno)}</Meta>
-            <Meta icono={<CalendarDays className="size-3.5 text-marca-600" aria-hidden />}>Cartera INFOBRAS al {fmtFecha(d.fecha_corte_cartera)}</Meta>
-          </div>
-        }
-        descripcion="Obras públicas en ejecución y su riesgo estimado de atraso, calculado solo con datos abiertos oficiales."
-        acciones={
-          <button className="btn" onClick={() => window.print()}>
-            <Printer className="size-4" aria-hidden />
-            Imprimir resumen
-          </button>
-        }
-      />
-      <section aria-label="Resumen" className="tarjeta border-l-4 border-l-marca-600 px-5 py-4">
-        <p className="text-base leading-relaxed text-slate-800">
-          En {ambito}, <b className="num">{fmtNum(d.cuaderno.alto)}</b> obras con cuaderno digital tienen <b>riesgo alto de registrar un atraso formal en los próximos 60 días</b> y{' '}
-          <b className="num">{fmtNum(d.cartera.alto)}</b> obras de la cartera INFOBRAS tienen <b>riesgo alto de terminar con retraso significativo</b>. Son estimaciones para priorizar
-          la supervisión, no certezas.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Link to="/obras?nivel=ALTO" className="enlace inline-flex items-center gap-1">
-            Revisar alertas del cuaderno <ArrowRight className="size-4" aria-hidden />
-          </Link>
-          <Link to="/cartera?nivel=ALTO&estado=ACTIVA" className="enlace inline-flex items-center gap-1">
-            Revisar la cartera en riesgo alto <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-      </section>
+      <Cartel d={d} ambito={ambito} departamento={departamento} />
+      <PorRol />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           titulo="Obras en ejecución monitoreadas"

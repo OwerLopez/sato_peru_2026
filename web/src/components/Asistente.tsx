@@ -81,7 +81,7 @@ export function ConCitas({ texto, prefijo }: { texto: string; prefijo: string })
 export function Fuente({ f, n, prefijo, citada }: { f: FuenteAsistente; n: number; prefijo: string; citada: boolean }) {
   const [abierta, setAbierta] = useState(false)
   return (
-    <li id={`${prefijo}-f${n}`} className={`rounded-lg border p-3 ${citada ? 'border-marca-200 bg-marca-50/40' : 'border-slate-200'}`}>
+    <li id={`${prefijo}-f${n}`} className={`rounded-lg border p-3 ${citada ? 'border-marca-200 bg-marca-50/40' : 'border-linea'}`}>
       <button type="button" className="flex w-full items-start gap-2 text-left" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta}>
         <span className="num mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded bg-white text-sm font-semibold text-slate-800 ring-1 ring-slate-200">{n}</span>
         <span className="min-w-0 flex-1">
@@ -114,7 +114,7 @@ export function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: stri
   const accion = r.accion_crag?.split('+')[0]
   return (
     <div className="space-y-4" aria-live="polite">
-      <div className={`rounded-xl border p-4 ${r.abstencion ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'}`}>
+      <div className={`rounded-xl border p-4 ${r.abstencion ? 'border-amber-200 bg-amber-50' : 'border-linea bg-white'}`}>
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
           {r.abstencion ? <AlertTriangle className="size-4 text-amber-600" aria-hidden /> : <BookOpenCheck className="size-4 text-marca-700" aria-hidden />}
           {r.abstencion ? 'Sin respuesta fundamentada' : 'Respuesta con fuentes verificadas'}

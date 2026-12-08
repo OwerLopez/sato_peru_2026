@@ -410,7 +410,7 @@ export default function Laboratorio() {
           }
         />
       </div>
-      <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+      <div className="flex items-start gap-2 rounded-xl border border-linea bg-white px-4 py-3 text-sm text-slate-600">
         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-bajo" />
         <p>
           Todas las cifras se calculan con datos reales y se leen de los artefactos de evaluación del modelo vigente (versión {md.version}, algoritmo {md.algoritmo.split(' (')[0]}, horizonte de {md.horizonte_dias} días). Ninguna se ajustó

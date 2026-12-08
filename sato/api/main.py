@@ -27,7 +27,7 @@ from sqlalchemy.exc import OperationalError
 
 from sato import __version__
 from sato.api.db import engine
-from sato.api.routes import alertas, asistente, auth, cartera, estadisticas, informe, obras, radar, sistema
+from sato.api.routes import actores, alertas, asistente, auth, cartera, estadisticas, informe, obras, radar, sistema
 from sato.api.security import client_ip
 from sato.api.settings import get_settings
 
@@ -126,5 +126,5 @@ def ready():
     return {"status": "ready", "modelo": m[0], "corte_datos": str(corte)}
 
 
-for r in (asistente.router, radar.router, cartera.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
+for r in (actores.router, asistente.router, radar.router, cartera.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
     app.include_router(r, prefix="/api/v1")

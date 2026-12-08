@@ -104,7 +104,7 @@ def _estado() -> dict:
         motivos.append({"nivel": "CRITICO", "componente": "modelo", "texto": "No hay un modelo activo: la base no tiene datos cargados."})
     dias = (hoy - corte["fecha_corte"]).days if corte else None
     if dias is not None and dias > DIAS_DATOS_VIGENTES:
-        motivos.append({"nivel": "AVISO", "componente": "datos", "texto": f"Los datos tienen {dias} días desde el último corte; corresponde una actualización."})
+        motivos.append({"nivel": "INFO", "componente": "datos", "texto": f"Datos al corte del {corte['fecha_corte']:%d/%m/%Y} (hace {dias} días). Esta versión se publica por cortes; el próximo corte aún no se ha cargado."})
     if carga_ult and carga_ult["estado"] in ("RECHAZADA", "ERROR") and (not carga_ok or carga_ult["id"] > carga_ok["id"]):
         motivos.append({"nivel": "AVISO", "componente": "carga",
                         "texto": "La última actualización de datos no se aplicó (" + ("rechazada por la compuerta de integridad" if carga_ult["estado"] == "RECHAZADA"
@@ -112,7 +112,7 @@ def _estado() -> dict:
     if sync and sync["estado"] == "ERROR":
         motivos.append({"nivel": "AVISO", "componente": "sincronizacion", "texto": "La última sincronización automática con las fuentes terminó con error."})
     if not latido:
-        motivos.append({"nivel": "INFO", "componente": "worker", "texto": "La sincronización automática (worker) no está en ejecución en este despliegue; las actualizaciones se hacen manualmente."})
+        motivos.append({"nivel": "INFO", "componente": "worker", "texto": "Este despliegue no sincroniza las fuentes de forma automática: los datos se cargan por cortes verificados."})
     elif (dt.datetime.now(dt.UTC) - latido["ts"]).total_seconds() > HORAS_LATIDO_WORKER * 3600:
         motivos.append({"nivel": "AVISO", "componente": "worker", "texto": f"El worker de sincronización no reporta actividad hace más de {HORAS_LATIDO_WORKER} horas."})
     n_crit = (cal.get("resumen") or {}).get("CRITICO", 0)

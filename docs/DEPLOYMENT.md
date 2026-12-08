@@ -143,7 +143,9 @@ psql "$NEON_URL" -c "create extension if not exists pg_trgm; create extension if
 psql "$NEON_URL" -v ON_ERROR_STOP=1 -f neon_schema.sql
 psql "$NEON_URL" -v ON_ERROR_STOP=1 -f db/migrations/004_asistente_nube.sql
 pg_restore --no-owner --no-privileges -d "$NEON_URL" neon_data.dump
-psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; refresh materialized view sato.cartera_riesgo_vigente; analyze;"
+psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; refresh materialized view sato.cartera_riesgo_vigente; refresh materialized view sato.perfil_actor; analyze;"
+# Base Neon ya cargada antes de la migracion 005 (perfiles de entidades y contratistas): aplicarla una sola vez
+# psql "$NEON_URL" -v ON_ERROR_STOP=1 -c "set search_path to sato, public" -f db/migrations/005_perfiles_actor.sql
 ```
 
 Tras cada carga mensual se regenera y publica el lakehouse:

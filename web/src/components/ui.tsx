@@ -34,7 +34,7 @@ export function EscalaRiesgo({ percentil, nivel }: { percentil: number | null | 
   return (
     <div>
       <div className="flex items-baseline gap-1.5">
-        <span className="num font-display text-3xl font-semibold text-slate-900">{d}</span>
+        <span className="num font-display text-3xl font-semibold text-tinta">{d}</span>
         <span className="text-sm text-slate-600">de 10</span>
         <InfoTip termino="escala" />
       </div>
@@ -66,7 +66,7 @@ export function InfoTip({ termino, texto, className = '' }: { termino?: Termino;
           sideOffset={6}
           collisionPadding={12}
           style={{ zIndex: 'var(--z-ayuda)' }}
-          className="max-w-80 animate-aparecer rounded-lg bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-100 shadow-lg"
+          className="max-w-80 animate-aparecer rounded-lg bg-tinta px-3.5 py-2.5 text-sm leading-relaxed text-slate-100 shadow-lg"
         >
           {g && <div className="mb-0.5 font-semibold text-white">{g.termino}</div>}
           {texto ?? g?.definicion}
@@ -123,7 +123,7 @@ export function Kpi({
       </div>
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <span className={`num font-display text-[1.75rem] leading-none font-semibold tracking-tight whitespace-nowrap sm:text-[2rem] ${tono === 'alto' ? 'text-alto' : 'text-slate-900'}`}>
+          <span className={`num font-display text-[2rem] leading-none font-semibold whitespace-nowrap sm:text-[2.375rem] ${tono === 'alto' ? 'text-alto' : 'text-tinta'}`}>
             {valor}
           </span>
           {unidad && <span className="mt-1 block text-sm font-medium text-slate-600">{unidad}</span>}
@@ -190,7 +190,7 @@ export function Vacio({ titulo, texto, accion }: { titulo: string; texto?: React
       <div className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
         <SearchX className="size-6" aria-hidden />
       </div>
-      <div className="mt-3 font-display text-base font-semibold text-slate-900">{titulo}</div>
+      <div className="mt-3 font-display text-lg font-semibold text-tinta">{titulo}</div>
       {texto && <div className="mt-1 max-w-md text-sm text-slate-600">{texto}</div>}
       {accion && <div className="mt-4">{accion}</div>}
     </div>
@@ -220,7 +220,7 @@ export function Seccion({
     <section className={`tarjeta ${className}`}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 className="flex items-center gap-1.5 text-lg leading-snug font-semibold text-slate-900">
+          <h2 className="flex items-center gap-1.5 text-xl leading-snug font-semibold text-tinta">
             {titulo}
             {ayuda && <InfoTip termino={ayuda} />}
           </h2>
@@ -288,7 +288,7 @@ export function Paginacion({ pagina, total, tamanio, onChange }: { pagina: numbe
               onClick={() => onChange(n)}
               aria-current={n === pagina ? 'page' : undefined}
               aria-label={`Página ${n}`}
-              className={`num h-9 min-w-9 rounded-md px-2 text-sm font-semibold transition-colors ${n === pagina ? 'bg-marca-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+              className={`num h-9 min-w-9 rounded-md px-2 text-sm font-semibold transition-colors ${n === pagina ? 'bg-tinta text-white' : 'text-slate-700 hover:bg-slate-100'}`}
             >
               {fmtNum(n)}
             </button>
@@ -306,11 +306,11 @@ export function Panel({ abierto, onClose, titulo, subtitulo, children, ancho = '
   return (
     <Dialog.Root open={abierto} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 animate-aparecer bg-slate-900/35" />
+        <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 animate-aparecer bg-tinta/40" />
         <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className={`fixed inset-y-0 right-0 flex w-full ${ancho} animate-deslizar flex-col bg-white shadow-2xl focus:outline-none`}>
-          <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div className="flex items-start justify-between gap-3 border-b border-linea px-5 py-4">
             <div className="min-w-0">
-              <Dialog.Title className="font-display text-lg font-semibold text-slate-900">{titulo}</Dialog.Title>
+              <Dialog.Title className="font-display text-xl font-semibold text-tinta">{titulo}</Dialog.Title>
               {subtitulo ? <Dialog.Description className="mt-0.5 text-sm text-slate-600">{subtitulo}</Dialog.Description> : <Dialog.Description className="sr-only">Panel de detalle</Dialog.Description>}
             </div>
             <Dialog.Close className="btn-fantasma -mt-1 -mr-2 size-10 p-0" aria-label="Cerrar">

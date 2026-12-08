@@ -437,6 +437,7 @@ def _cargar(release: Path, cartera: Path, conc: dict, validacion: dict) -> dict[
         log.info("vistas derivadas, auditoria de calidad y compuerta de integridad")
         conn.execute("refresh materialized view concurrently sato.cartera_riesgo_vigente")  # sin bloquear lecturas
         conn.execute("refresh materialized view concurrently sato.obra_prediccion_vigente")
+        conn.execute("refresh materialized view concurrently sato.perfil_actor")  # depende de cartera_riesgo_vigente
         mon = ARTIFACTS / "monitoring" / "reporte.json"
         if mon.exists():
             rep = json.loads(mon.read_text(encoding="utf-8"))

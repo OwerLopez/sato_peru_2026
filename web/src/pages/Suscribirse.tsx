@@ -117,7 +117,7 @@ export default function Suscribirse() {
                   <p.i className="size-5" aria-hidden />
                 </span>
                 <div>
-                  <div className="font-display font-semibold text-slate-900">
+                  <div className="font-display font-semibold text-tinta">
                     {i + 1}. {p.t}
                   </div>
                   <p className="mt-0.5 text-sm text-slate-600">{p.d}</p>

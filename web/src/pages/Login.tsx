@@ -29,7 +29,7 @@ export default function Login() {
         }}
       >
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-900">Ingreso de analistas</h1>
+          <h1 className="font-display text-2xl font-semibold text-tinta">Ingreso de analistas</h1>
           <p className="mt-1.5 text-sm text-slate-600">La consulta de datos es pública. El ingreso solo es necesario para registrar revisiones de alertas.</p>
         </div>
         <label className="block">
