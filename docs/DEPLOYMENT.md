@@ -142,7 +142,7 @@ pg_dump -n sato --data-only -Fc --no-owner \
 psql "$NEON_URL" -c "create extension if not exists pg_trgm; create extension if not exists unaccent;"
 psql "$NEON_URL" -v ON_ERROR_STOP=1 -f neon_schema.sql
 psql "$NEON_URL" -v ON_ERROR_STOP=1 -f db/migrations/004_asistente_nube.sql
-pg_restore --no-owner --no-privileges --disable-triggers -d "$NEON_URL" neon_data.dump
+pg_restore --no-owner --no-privileges -d "$NEON_URL" neon_data.dump
 psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; refresh materialized view sato.cartera_riesgo_vigente; analyze;"
 ```
 
