@@ -14,8 +14,6 @@ por obra, percentil 99 de 1 005), porque cambia con cada carga mensual.
 from __future__ import annotations
 
 import logging
-import re
-import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -23,34 +21,12 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
+from sato.rag.texto import STOP, normalizar, tokens  # noqa: F401  (se reexportan)
+
 log = logging.getLogger(__name__)
 MODELO_DENSO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 RRF_K = 60
 SUB_PALABRAS, SUB_PASO = 80, 60
-
-STOP = set("""a al algo algunas algunos ante antes como con contra cual cuales cuando de del desde donde dos e el ella ellas
-ellos en entre era es esa esas ese eso esos esta estas este esto estos fue fueron ha han hasta hay la las le les lo los mas me mi
-muy ni no nos o otra otras otro otros para pero por que quien se sea segun ser si sin sobre su sus tambien te tiene tienen todo
-todos tu un una uno unos y ya cual cuales que como donde cuando debe deben puede pueden dicho dicha dichos dichas cada caso
-mismo misma toda todas""".split())
-
-
-@lru_cache(maxsize=1)
-def _stemmer():
-    import snowballstemmer
-
-    return snowballstemmer.stemmer("spanish")
-
-
-def normalizar(t: str) -> str:
-    t = unicodedata.normalize("NFKD", t.lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
-
-
-def tokens(t: str) -> list[str]:
-    pal = [w for w in re.findall(r"[a-z0-9]+(?:\.[0-9]+)*", normalizar(t)) if w not in STOP and (len(w) > 1 or w.isdigit())]
-    return _stemmer().stemWords(pal)
-
 
 class BM25:
     def __init__(self, textos: list[str], k1: float = 1.2, b: float = 0.75):

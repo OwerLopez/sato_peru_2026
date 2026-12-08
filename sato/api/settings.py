@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     asistente_cuota_dia: int = 40
     # lakehouse: URL base del Release con los Parquet (o carpeta local); vacío = tablas voluminosas en PostgreSQL
     lake_url: str = ""
+    # cabecera con la IP real del cliente cuando un proxy de confianza la reescribe (Vercel: "x-real-ip"); vacío = IP de la conexión
+    ip_header: str = ""
 
     @property
     def cors_list(self) -> list[str]:

@@ -24,14 +24,13 @@ from pathlib import Path
 import pandas as pd
 
 from sato.config import DATA, RAW
+from sato.rag.comun import LEY_30225, LEY_32069
 
 log = logging.getLogger(__name__)
 RAW_NORMATIVA = RAW / "normativa"
 RAG = DATA / "rag"
 FRAGMENTOS = RAG / "normativa_fragmentos.parquet"
 
-# Régimen al que se aplica cada norma: las obras contratadas antes del 22-04-2025 siguen la Ley 30225 y su reglamento.
-LEY_30225, LEY_32069 = "LEY_30225", "LEY_32069"
 
 
 @dataclass(frozen=True)
@@ -220,8 +219,24 @@ def construir(origen: Path | None = None) -> pd.DataFrame:
     if out["id"].duplicated().any():
         raise ValueError(f"identificadores duplicados: {out.loc[out['id'].duplicated(), 'id'].tolist()[:5]}")
     out.to_parquet(FRAGMENTOS, index=False)
+    exportar_ligero(out)
     (RAG / "normativa_calidad.json").write_text(json.dumps(calidad, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
+
+
+LIGERO = Path(__file__).with_name("normativa_fragmentos.json.gz")
+COLS_LIGERO = ["id", "norma", "norma_corta", "regimen", "version", "url", "sha256_pdf", "articulo", "epigrafe", "numeral", "texto"]
+
+
+def exportar_ligero(df: pd.DataFrame | None = None) -> Path:
+    """Copia del corpus en JSON comprimido dentro del paquete: el asistente de la nube la lee sin pandas ni pyarrow."""
+    import gzip
+
+    df = pd.read_parquet(FRAGMENTOS) if df is None else df
+    filas = df[COLS_LIGERO].astype(object).where(df[COLS_LIGERO].notna(), None).to_dict("records")
+    with gzip.GzipFile(LIGERO, "wb", mtime=0) as f:  # mtime fijo: el archivo es reproducible byte a byte
+        f.write(json.dumps(filas, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return LIGERO
 
 
 if __name__ == "__main__":

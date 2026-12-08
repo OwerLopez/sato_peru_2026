@@ -62,7 +62,10 @@ def require_role(*roles: str):
 
 
 def client_ip(request: Request) -> str | None:
-    ip = request.client.host if request.client else None
+    # detras de un proxy que reescribe la cabecera (Vercel: x-real-ip) se toma de ella; nunca de una cabecera que el cliente controle
+    h = get_settings().ip_header
+    ip = (request.headers.get(h) or "").split(",")[0].strip() if h else None
+    ip = ip or (request.client.host if request.client else None)
     try:
         return str(ipaddress.ip_address(ip)) if ip else None
     except ValueError:  # p.ej. nombre de host de un proxy o cliente de pruebas

@@ -28,13 +28,21 @@ from sqlalchemy.exc import OperationalError
 from sato import __version__
 from sato.api.db import engine
 from sato.api.routes import alertas, asistente, auth, cartera, estadisticas, informe, obras, radar, sistema
+from sato.api.security import client_ip
 from sato.api.settings import get_settings
 
 log = logging.getLogger("sato.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 settings = get_settings()
-limiter = Limiter(key_func=get_remote_address, default_limits=[settings.rate_limit])
+
+
+def _clave_limite(request: Request) -> str:
+    # slowapi entrega la solicitud solo si el parametro se llama `request`
+    return client_ip(request) or get_remote_address(request)
+
+
+limiter = Limiter(key_func=_clave_limite, default_limits=[settings.rate_limit])
 
 app = FastAPI(
     title="SATO API",
