@@ -32,7 +32,7 @@ flowchart TD
 | Recuperación | BM25 + MiniLM denso, fusión RRF | BM25 en Python puro (el mejor método por MRR) |
 | Alcance y relevancia | P(«Sí») de los logits del modelo, un paso por candidato | Un llamado JSON con esquema que devuelve alcance, relevancias y consulta reformulada |
 | Refinamiento | Tiras de ~70 palabras filtradas por relevancia | Recorte a 2 200 caracteres por fuente |
-| Generación | Qwen3-4B-Instruct-2507 en NF4, *greedy* | Gemini con temperatura 0 y sin *thinking* |
+| Generación | Qwen3-4B-Instruct-2507 en NF4, *greedy* | Gemini 3.5 Flash-Lite con razonamiento mínimo |
 | Verificación de citas | Compartida (`sato/rag/comun.py`) | Compartida |
 | Costo por consulta | 0 (GPU propia) | Dentro de la capa gratuita, con caché y cuota por IP |
 

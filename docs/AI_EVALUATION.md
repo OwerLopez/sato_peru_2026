@@ -65,7 +65,7 @@ La prueba de McNemar sobre el acierto global da p = 1,0. En las 60 preguntas con
 
 ## 4. Asistente de la nube (Gemini)
 
-- El despliegue en Vercel usa Gemini (`gemini-2.5-flash`, configurable) con la misma política CRAG (`sato/rag/nube.py`).
+- El despliegue en Vercel usa Gemini (`gemini-3.5-flash-lite`, configurable con `SATO_GEMINI_MODELO`) con la misma política CRAG (`sato/rag/nube.py`).
 - **Sus cifras no se reportan aquí porque no se han medido todavía.** Se miden con el mismo conjunto de prueba en cuanto la clave de la API esté configurada. El procedimiento está en la sección 5.
 - Lo que sí está verificado es el comportamiento de la política. Está cubierto por 11 pruebas automatizadas con el proveedor sustituido (`tests/test_rag_nube.py`):
   - rechazo fuera de alcance sin generar;

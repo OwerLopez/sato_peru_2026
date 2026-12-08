@@ -1,7 +1,7 @@
 """Cliente mínimo de la API de Gemini (REST `generateContent`) para el asistente desplegado en la nube.
 
-Se usa `httpx` en lugar del SDK para mantener liviana la función serverless. Decodificación con temperatura 0 y sin
-"thinking" (presupuesto 0): respuestas reproducibles y de baja latencia. La clave se lee de `GEMINI_API_KEY`; nunca se
+Se usa `httpx` en lugar del SDK para mantener liviana la función serverless. Modelos 3.x con razonamiento mínimo
+(`thinkingLevel=minimal`) y temperatura por defecto; modelos 2.5 con temperatura 0 y sin "thinking". La clave se lee de `GEMINI_API_KEY`; nunca se
 registra ni se devuelve al cliente.
 """
 
@@ -33,9 +33,12 @@ def disponible() -> bool:
 
 def _llamar(sistema: str, usuario: str, max_tokens: int, esquema: dict | None = None, intentos: int = 3) -> str:
     s = get_settings()
-    cfg: dict = {"temperature": 0, "maxOutputTokens": max_tokens}
+    cfg: dict = {"maxOutputTokens": max_tokens}
     if "2.5" in s.gemini_modelo:
+        cfg["temperature"] = 0
         cfg["thinkingConfig"] = {"thinkingBudget": 0}
+    else:  # familia 3.x: Google recomienda la temperatura por defecto y el nivel de razonamiento mínimo para chat
+        cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
     if esquema:
         cfg["responseMimeType"] = "application/json"
         cfg["responseSchema"] = esquema
@@ -88,5 +91,5 @@ def json_estructurado(sistema: str, usuario: str, esquema: dict, max_tokens: int
 
 
 def descripcion() -> dict:
-    return {"modelo": get_settings().gemini_modelo, "proveedor": "Google Gemini API", "decodificacion": "temperatura 0",
+    return {"modelo": get_settings().gemini_modelo, "proveedor": "Google Gemini API", "decodificacion": "temperatura 0" if "2.5" in get_settings().gemini_modelo else "razonamiento mínimo",
             "embeddings": None, "recuperacion": "BM25 con raíces en español"}

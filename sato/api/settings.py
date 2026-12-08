@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # proveedor del modelo de lenguaje del asistente: "local" (servicio con Qwen en GPU, asistente_url) o "gemini" (API de Google)
     llm_proveedor: str = "local"
     gemini_api_key: str = Field("", validation_alias=AliasChoices("SATO_GEMINI_API_KEY", "GEMINI_API_KEY"))
-    gemini_modelo: str = "gemini-2.5-flash"
+    gemini_modelo: str = "gemini-3.5-flash-lite"
     # consultas al asistente por IP y dia (protege la cuota gratuita del proveedor)
     asistente_cuota_dia: int = 40
     # lakehouse: URL base del Release con los Parquet (o carpeta local); vacío = tablas voluminosas en PostgreSQL
