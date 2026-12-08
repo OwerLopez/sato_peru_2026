@@ -1,7 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, BookOpenCheck, ChevronDown, ExternalLink, FileText, Loader2, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, fmtFecha } from '../api'
+import { textoPrivacidad, useEstadoAsistente } from '../lib/asistente'
 import { ErrorMsg } from './ui'
 
 export type Regimen = 'LEY_30225' | 'LEY_32069'
@@ -38,13 +39,10 @@ export interface RespuestaAsistente {
   regimen: Regimen | null
   verificacion: { citas_validas: number[]; citas_invalidas: number; soporte_lexico: number }
   latencia_s: number
+  proveedor?: 'gemini' | 'local'
+  cache?: boolean
 }
 
-interface EstadoAsistente {
-  disponible: boolean
-  detalle?: string
-  modelo?: { modelo: string; cuantizacion: string; dispositivo: string }
-}
 
 const ACCION: Record<string, string> = {
   CORRECTA: 'Evidencia relevante encontrada en la primera búsqueda',
@@ -62,7 +60,7 @@ function cabecera(f: FuenteAsistente) {
 }
 
 /** Convierte "texto [1][3]" en texto con marcas de cita enlazadas a la lista de fuentes. */
-function ConCitas({ texto, prefijo }: { texto: string; prefijo: string }) {
+export function ConCitas({ texto, prefijo }: { texto: string; prefijo: string }) {
   const partes = texto.split(/(\[\d{1,2}\])/g)
   return (
     <>
@@ -80,7 +78,7 @@ function ConCitas({ texto, prefijo }: { texto: string; prefijo: string }) {
   )
 }
 
-function Fuente({ f, n, prefijo, citada }: { f: FuenteAsistente; n: number; prefijo: string; citada: boolean }) {
+export function Fuente({ f, n, prefijo, citada }: { f: FuenteAsistente; n: number; prefijo: string; citada: boolean }) {
   const [abierta, setAbierta] = useState(false)
   return (
     <li id={`${prefijo}-f${n}`} className={`rounded-lg border p-3 ${citada ? 'border-marca-200 bg-marca-50/40' : 'border-slate-200'}`}>
@@ -111,7 +109,7 @@ function Fuente({ f, n, prefijo, citada }: { f: FuenteAsistente; n: number; pref
   )
 }
 
-function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: string }) {
+export function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: string }) {
   const citadas = new Set(r.verificacion.citas_validas)
   const accion = r.accion_crag?.split('+')[0]
   return (
@@ -150,7 +148,7 @@ function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: string }) {
         </div>
         <div>
           <dt className="inline font-medium text-slate-700">Tiempo: </dt>
-          <dd className="inline num">{r.latencia_s.toLocaleString('es-PE')} s (modelo local)</dd>
+          <dd className="inline num">{r.cache ? 'respuesta guardada' : `${r.latencia_s.toLocaleString('es-PE')} s`} ({r.proveedor === 'gemini' ? 'Gemini' : 'modelo local'})</dd>
         </div>
       </dl>
       {r.fuentes.length > 0 && (
@@ -167,9 +165,6 @@ function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: string }) {
   )
 }
 
-function useEstadoAsistente() {
-  return useQuery({ queryKey: ['asistente-estado'], queryFn: () => api<EstadoAsistente>('/asistente/estado'), staleTime: 60_000 })
-}
 
 export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuadernoId?: string; sugerencias: string[]; prefijo?: string }) {
   const [pregunta, setPregunta] = useState('')
@@ -187,7 +182,7 @@ export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuade
     if (p.trim().length >= 5) m.mutate(p.trim())
   }
   const noDisponible = (estado.data && !estado.data.disponible) || estado.isError
-  const motivo = estado.data?.detalle ?? 'El asistente requiere el servicio local de inferencia y no está disponible en esta copia de solo lectura.'
+  const motivo = estado.data?.detalle ?? 'El asistente no está disponible en este momento.'
 
   return (
     <div className="space-y-4">
@@ -195,7 +190,7 @@ export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuade
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-marca-700" aria-hidden />
         <p>
           Responde solo con la normativa oficial{cuadernoId ? ', los asientos de esta obra y la estimación de SATO' : ''}, cita cada afirmación y se abstiene cuando no
-          encuentra evidencia. Funciona con un modelo de lenguaje local: las preguntas no salen del servidor. Es orientación técnica, no una opinión legal.
+          encuentra evidencia. {textoPrivacidad(estado.data)} Es orientación técnica, no una opinión legal.
         </p>
       </div>
       {noDisponible ? (
@@ -246,7 +241,11 @@ export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuade
           </div>
         </form>
       )}
-      {m.isPending && <p className="text-sm text-slate-600">El modelo evalúa cada fuente antes de responder; puede tardar entre 20 y 60 segundos.</p>}
+      {m.isPending && (
+        <p className="text-sm text-slate-600">
+          El modelo evalúa cada fuente antes de responder; puede tardar {estado.data?.proveedor === 'gemini' ? 'unos segundos' : 'entre 20 y 60 segundos'}.
+        </p>
+      )}
       {m.error && <ErrorMsg error={m.error instanceof ApiError ? m.error : new Error('No se pudo consultar al asistente.')} reintentar={() => enviar()} />}
       {m.data && <Resultado r={m.data} prefijo={prefijo} />}
     </div>

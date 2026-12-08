@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, Database, ExternalLink, FileText, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, BookOpenCheck, Building2, ChevronDown, Database, ExternalLink, FileText, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, fmtFecha, qs, titulo, useEstado } from './api'
 import { useAmbito } from './ambito'
 import { useAuth } from './auth'
+import { Mascota } from './components/Mascota'
 import { CargandoPagina, LimiteDeError, Vacio } from './components/ui'
 import { ESTATICO } from './estatico'
 
@@ -25,27 +26,51 @@ const Panorama = lazy(() => import('./pages/Panorama'))
 const Sistema = lazy(() => import('./pages/Sistema'))
 const Suscribirse = lazy(() => import('./pages/Suscribirse'))
 
+// Lo que usa a diario quien supervisa obras va primero; el análisis técnico y la transparencia quedan en un grupo plegable
 const NAV = [
   {
-    grupo: 'Monitoreo',
+    grupo: 'Supervisión',
     items: [
       { to: '/', label: 'Panorama', icono: LayoutDashboard, end: true },
-      { to: '/obras', label: 'Alertas del cuaderno', icono: FileText },
+      { to: '/obras', label: 'Obras en alerta', icono: FileText },
       { to: '/cartera', label: 'Cartera nacional', icono: Building2 },
-      { to: '/comparador', label: 'Comparador', icono: BarChart3 },
+      { to: '/asistente', label: 'Asistente normativo', icono: BookOpenCheck },
     ],
   },
   {
-    grupo: 'Evidencia',
+    grupo: 'Análisis y transparencia',
+    plegable: true,
     items: [
+      { to: '/comparador', label: 'Comparador de obras', icono: BarChart3 },
       { to: '/laboratorio', label: 'Validación del modelo', icono: ShieldCheck },
-      { to: '/asistente', label: 'Asistente normativo', icono: BookOpenCheck },
       { to: '/fuentes', label: 'Datos y fuentes', icono: Database },
       { to: '/sistema', label: 'Estado y monitoreo', icono: Activity },
+      { to: '/guia', label: 'Guía y glosario', icono: BookOpen },
     ],
   },
-  { grupo: 'Ayuda', items: [{ to: '/guia', label: 'Guía y glosario', icono: BookOpen }] },
 ]
+
+type ItemNav = (typeof NAV)[number]['items'][number] & { end?: boolean }
+
+function EnlaceNav({ n, alNavegar }: { n: ItemNav; alNavegar?: () => void }) {
+  return (
+    <NavLink
+      to={n.to}
+      end={n.end}
+      onClick={alNavegar}
+      className={({ isActive }) =>
+        `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.95rem] font-semibold transition-colors duration-150 ${
+          isActive
+            ? 'bg-marca-50 text-marca-800 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-marca-600'
+            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+        }`
+      }
+    >
+      <n.icono className="size-[1.15rem] shrink-0" aria-hidden />
+      {n.label}
+    </NavLink>
+  )
+}
 
 const ESTADO_TEXTO = { OPERATIVO: 'Operativo', CON_AVISOS: 'Operativo con avisos', DEGRADADO: 'Degradado' } as const
 const ESTADO_PUNTO = { OPERATIVO: 'bg-bajo', CON_AVISOS: 'bg-amber-500', DEGRADADO: 'bg-alto' } as const
@@ -79,32 +104,22 @@ function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
         <Marca />
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2" aria-label="Navegación principal">
-        {NAV.map((g) => (
-          <div key={g.grupo}>
-            <div className="etiqueta px-3 pb-2">{g.grupo}</div>
-            <ul className="space-y-0.5">
-              {g.items.map((n) => (
-                <li key={n.to}>
-                  <NavLink
-                    to={n.to}
-                    end={n.end}
-                    onClick={alNavegar}
-                    className={({ isActive }) =>
-                      `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.95rem] font-semibold transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-marca-50 text-marca-800 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-marca-600'
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    <n.icono className="size-[1.15rem] shrink-0" aria-hidden />
-                    {n.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {NAV.map((g) =>
+          'plegable' in g ? (
+            <GrupoPlegable key={g.grupo} titulo={g.grupo} items={g.items} alNavegar={alNavegar} />
+          ) : (
+            <div key={g.grupo}>
+              <div className="etiqueta px-3 pb-2">{g.grupo}</div>
+              <ul className="space-y-0.5">
+                {g.items.map((n) => (
+                  <li key={n.to}>
+                    <EnlaceNav n={n} alNavegar={alNavegar} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+        )}
       </nav>
       <div className="m-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
         <div className="font-semibold text-slate-900">Datos al corte</div>
@@ -125,6 +140,39 @@ function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
           </NavLink>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Grupo de navegación desplegable: se abre solo si la pantalla actual pertenece a él o si el usuario lo dejó abierto. */
+function GrupoPlegable({ titulo, items, alNavegar }: { titulo: string; items: ItemNav[]; alNavegar?: () => void }) {
+  const { pathname } = useLocation()
+  const dentro = items.some((n) => pathname.startsWith(n.to))
+  const [preferido, setPreferido] = useState(() => localStorage.getItem('sato:nav-analisis') === '1')
+  const abierto = dentro || preferido
+  return (
+    <div>
+      <button
+        type="button"
+        className="etiqueta flex w-full items-center justify-between rounded-md px-3 pb-2 text-left hover:text-slate-900"
+        aria-expanded={abierto}
+        onClick={() => {
+          localStorage.setItem('sato:nav-analisis', abierto ? '0' : '1')
+          setPreferido(!abierto)
+        }}
+      >
+        {titulo}
+        <ChevronDown className={`size-4 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {abierto && (
+        <ul className="space-y-0.5">
+          {items.map((n) => (
+            <li key={n.to}>
+              <EnlaceNav n={n} alNavegar={alNavegar} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -417,6 +465,7 @@ export default function App() {
           <Pie />
         </div>
       </div>
+      <Mascota />
     </div>
   )
 }

@@ -15,8 +15,9 @@ from sato.api.settings import get_settings
 @lru_cache
 def engine() -> Engine:
     url = get_settings().database_url
-    if url.startswith("postgresql://"):
-        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    for esquema in ("postgresql://", "postgres://"):
+        if url.startswith(esquema):
+            url = url.replace(esquema, "postgresql+psycopg://", 1)
     # statement_timeout: ninguna consulta ocupa una conexion mas de 20 s (proteccion ante consultas costosas);
     # lock_timeout: si una tabla esta bloqueada (mantenimiento manual), la solicitud falla en 5 s con 503 en vez de quedar colgada
     return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5, pool_recycle=1800,

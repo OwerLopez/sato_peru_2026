@@ -9,7 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SATO_", env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://sato:sato@127.0.0.1:5432/sato"
+    # en Vercel con la integracion de Neon se usa la conexion directa (sin pgbouncer: admite opciones de sesion)
+    database_url: str = Field("postgresql+psycopg://sato:sato@127.0.0.1:5432/sato",
+                              validation_alias=AliasChoices("SATO_DATABASE_URL", "DATABASE_URL_UNPOOLED"))
     jwt_secret: str = ""  # obligatorio en produccion (se valida al iniciar)
     jwt_minutes: int = 480
     cors_origins: str = "http://localhost:5173,http://localhost:8080"

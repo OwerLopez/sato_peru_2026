@@ -1,0 +1,13 @@
+# Dependencias de la función serverless de Vercel (solo la API: el pipeline y los modelos corren fuera de Vercel)
+fastapi==0.141.1
+SQLAlchemy==2.1.1
+psycopg[binary]==3.3.6
+pydantic==2.13.5
+pydantic-settings==2.15.0
+PyJWT==2.15.0
+bcrypt==5.0.0
+slowapi==0.1.10
+reportlab==5.0.1
+httpx==0.28.1
+duckdb==1.5.5
+snowballstemmer==3.0.1
