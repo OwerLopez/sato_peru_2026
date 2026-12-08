@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # proveedor del modelo de lenguaje del asistente: "local" (servicio con Qwen en GPU, asistente_url) o "gemini" (API de Google)
     llm_proveedor: str = "local"
     gemini_api_key: str = Field("", validation_alias=AliasChoices("SATO_GEMINI_API_KEY", "GEMINI_API_KEY"))
+
+    @field_validator("gemini_api_key", mode="before")
+    @classmethod
+    def _limpiar_clave(cls, v: object) -> object:
+        # Una clave pegada con salto de línea o comillas en el panel del proveedor se rechaza como inválida
+        return v.strip().strip("\"'").strip() if isinstance(v, str) else v
     gemini_modelo: str = "gemini-3.5-flash-lite"
     # consultas al asistente por IP y dia (protege la cuota gratuita del proveedor)
     asistente_cuota_dia: int = 40
