@@ -63,3 +63,7 @@ backups/
 # copia estatica para GitHub Pages (se publica en la rama gh-pages)
 web/dist-pages/
 web/dist-crawl/
+
+# medicion de cobertura
+.coverage
+htmlcov/
