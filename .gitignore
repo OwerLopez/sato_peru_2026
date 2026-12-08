@@ -67,3 +67,6 @@ web/dist-crawl/
 # medicion de cobertura
 .coverage
 htmlcov/
+
+.vercel
+.env*
