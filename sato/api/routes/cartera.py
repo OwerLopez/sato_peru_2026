@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Literal
@@ -111,23 +112,56 @@ def _leer_fotos(codigo: str) -> list[dict]:
     return fotos[::-1]  # la galeria va del informe mas antiguo al mas reciente
 
 
+def _galeria_guardada(codigo: str) -> tuple[float, dict] | None:
+    """Ultima copia de la galeria en la base (migracion 006); None si no hay o si la base no responde."""
+    try:
+        r = db.one("""select fotos, total, extract(epoch from consultado_en) t from infobras_galeria where codigo_infobras = :c""", c=codigo)
+    except Exception:  # noqa: BLE001 - la base es una cache: sin ella se consulta el portal
+        return None
+    return (float(r["t"]), {"fotos": r["fotos"], "total": r["total"]}) if r else None
+
+
+def _guardar_galeria(codigo: str, fotos: list[dict], total: int) -> None:
+    try:
+        db.execute("""insert into infobras_galeria (codigo_infobras, fotos, total, consultado_en) values (:c, cast(:f as jsonb), :t, now())
+                      on conflict (codigo_infobras) do update set fotos = excluded.fotos, total = excluded.total, consultado_en = now()""",
+                   c=codigo, f=json.dumps(fotos), t=total)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _respuesta(codigo: str, fotos: list[dict], total: int, consultado: float, desactualizada: bool = False) -> dict:
+    return {"fotos": fotos, "total": total, "ficha": f"{INFOBRAS}/InfobrasWeb/Mapa/Obra?ObraId={codigo}", "disponible": True,
+            "consultado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(consultado)), "desactualizada": desactualizada,
+            "fuente": "Contraloria General de la Republica - INFOBRAS, galeria de avance de obras"}
+
+
 @router.get("/{codigo}/fotos")
 def fotos(codigo: str):
-    """Fotos de avance que la entidad reporto a INFOBRAS, de la mas reciente a la mas antigua (maximo 24)."""
+    """Fotos de avance que la entidad reporto a INFOBRAS, de la mas reciente a la mas antigua (maximo 24).
+
+    Tres niveles: memoria del proceso, copia en la base (24 h) y el portal. Si el portal no responde se devuelve la
+    ultima copia guardada, marcada como desactualizada; si no hay ninguna, disponible = False (y no se guarda nada).
+    """
     if not codigo.isdigit() or len(codigo) > 9:
         raise HTTPException(422, "codigo invalido")
     ahora = time.time()
     hit = _fotos_cache.get(codigo)
     if hit and ahora - hit[0] < _FOTOS_TTL:
         return hit[1]
-    ficha = f"{INFOBRAS}/InfobrasWeb/Mapa/Obra?ObraId={codigo}"
-    try:
-        lista = _leer_fotos(codigo)
-    except httpx.HTTPError:
-        # el portal no respondio: se informa sin fotos y no se guarda, para reintentar en la proxima visita
-        return {"fotos": [], "total": 0, "ficha": ficha, "disponible": False}
-    out = {"fotos": lista[:24], "total": len(lista), "ficha": ficha, "disponible": True,
-           "fuente": "Contraloria General de la Republica - INFOBRAS, galeria de avance de obras"}
+    guardada = _galeria_guardada(codigo)
+    if guardada and ahora - guardada[0] < _FOTOS_TTL:
+        out = _respuesta(codigo, guardada[1]["fotos"], guardada[1]["total"], guardada[0])
+    else:
+        try:
+            lista = _leer_fotos(codigo)
+        except httpx.HTTPError:
+            if guardada:
+                return _respuesta(codigo, guardada[1]["fotos"], guardada[1]["total"], guardada[0], desactualizada=True)
+            # el portal no respondio: se informa sin fotos y no se guarda, para reintentar en la proxima visita
+            return {"fotos": [], "total": 0, "ficha": f"{INFOBRAS}/InfobrasWeb/Mapa/Obra?ObraId={codigo}", "disponible": False}
+        out = _respuesta(codigo, lista[:24], len(lista), ahora)
+        _guardar_galeria(codigo, out["fotos"], out["total"])
     if len(_fotos_cache) >= _FOTOS_MAX:
         _fotos_cache.pop(next(iter(_fotos_cache)))
     _fotos_cache[codigo] = (ahora, out)

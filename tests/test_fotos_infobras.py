@@ -4,6 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from sato.api.routes import cartera
+from tests.conftest import requiere_servidor
 
 HTML = """
 <div class="carousel-item active">
@@ -43,3 +44,54 @@ def test_portal_caido_no_rompe_la_ficha(monkeypatch):
     cartera._fotos_cache.pop("999", None)
     r = cartera.fotos("999")
     assert r["fotos"] == [] and r["disponible"] is False and "999" not in cartera._fotos_cache
+
+
+def test_portal_caido_devuelve_la_ultima_copia_guardada(monkeypatch):
+    import httpx
+
+    def falla(_):
+        raise httpx.ConnectError("sin red")
+
+    vieja = (0.0, {"fotos": [{"mes": "Ene 2026", "url": "u"}], "total": 1})
+    monkeypatch.setattr(cartera, "_leer_fotos", falla)
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: vieja)
+    cartera._fotos_cache.pop("998", None)
+    r = cartera.fotos("998")
+    assert r["disponible"] and r["desactualizada"] and r["total"] == 1
+
+
+def test_copia_reciente_evita_consultar_el_portal(monkeypatch):
+    import time
+
+    def no_llamar(_):
+        raise AssertionError("no debia consultar el portal")
+
+    monkeypatch.setattr(cartera, "_leer_fotos", no_llamar)
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: (time.time() - 60, {"fotos": [], "total": 0}))
+    cartera._fotos_cache.pop("997", None)
+    r = cartera.fotos("997")
+    assert r["disponible"] and not r["desactualizada"]
+
+
+def test_lectura_nueva_se_guarda(monkeypatch):
+    guardadas = {}
+    monkeypatch.setattr(cartera, "_leer_fotos", lambda c: [{"mes": "Feb 2026", "url": "a"}, {"mes": "Ene 2026", "url": "b"}])
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: None)
+    monkeypatch.setattr(cartera, "_guardar_galeria", lambda c, f, t: guardadas.update({c: (f, t)}))
+    cartera._fotos_cache.pop("996", None)
+    r = cartera.fotos("996")
+    assert r["total"] == 2 and guardadas["996"][1] == 2
+
+
+@requiere_servidor
+def test_galeria_persiste_en_la_base():
+    from sato.api import db
+
+    if not db.one("select 1 x from information_schema.tables where table_schema = 'sato' and table_name = 'infobras_galeria'"):
+        pytest.skip("migracion 006 no aplicada")
+    try:
+        cartera._guardar_galeria("000000001", [{"mes": "Ene 2026", "url": "u"}], 1)
+        g = cartera._galeria_guardada("000000001")
+        assert g and g[1]["total"] == 1 and g[1]["fotos"][0]["mes"] == "Ene 2026"
+    finally:
+        db.execute("delete from infobras_galeria where codigo_infobras = '000000001'")
