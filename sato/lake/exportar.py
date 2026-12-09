@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import sys
 import time
 from pathlib import Path
@@ -114,7 +113,9 @@ def _tabla(cur, nombre: str, cfg: dict, salida: Path) -> list[dict]:
 
 def exportar(salida: Path, tablas: list[str] | None = None) -> Path:
     salida.mkdir(parents=True, exist_ok=True)
-    url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
+    from sato.serving.load_db import dsn
+
+    url = dsn()
     man_path = salida / "manifest.json"
     man = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else {"archivos": []}
     with psycopg.connect(url) as con:
