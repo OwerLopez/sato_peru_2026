@@ -114,7 +114,13 @@ def oece() -> None:
 def mef() -> None:
     for f in S.MEF_FILES:
         sub = "docs" if "Diccionario" in f else ""
-        fetch(f"{S.MEF_FS}/{f}", RAW / "mef" / sub / f, "MEF")
+        try:
+            fetch(f"{S.MEF_FS}/{f}", RAW / "mef" / sub / f, "MEF")
+        except RuntimeError:
+            # los diccionarios son documentacion: si el MEF retira uno, se sigue con la copia local (si la hay)
+            if "Diccionario" not in f:
+                raise
+            log.warning("diccionario no disponible en el MEF, se omite: %s", f)
 
 
 def siaf() -> None:
