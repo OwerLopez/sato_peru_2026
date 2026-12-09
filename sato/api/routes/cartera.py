@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import re
+import time
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query
 
 from sato.api import db, lake
@@ -75,3 +78,57 @@ def detalle(codigo: str):
             "enlaces": enlaces, "umbrales": card.get("umbrales") if card else None,
             "corte_observacion": card.get("obs_end") if card else None,
             "version_temporal": card.get("version_temporal") if card else None}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Fotos de avance publicadas en INFOBRAS (Contraloria General de la Republica)
+# ---------------------------------------------------------------------------------------------------------------------
+# INFOBRAS no ofrece una API de fotos: la ficha publica de cada obra lista la "Galeria de avance de obras" (una imagen
+# por informe mensual de la entidad). Se lee esa ficha bajo demanda, solo para el codigo pedido (digitos, sin URL libre:
+# no hay SSRF), y se guarda en memoria un dia para no repetir la consulta al portal del Estado.
+# Las imagenes no se copian: el navegador las pide directo a INFOBRAS (que las sirve con CORS abierto) y se cita la fuente.
+
+INFOBRAS = "https://infobras.contraloria.gob.pe"
+_FOTO = re.compile(
+    r'Mes avance:\s*([A-Z]{3}\s+\d{4})\s*</div>\s*<img[^>]*src="(/InfobrasWeb/Archivo/ShowFile\?filename=[A-Za-z0-9_./-]+)&amp;contentType=image/(?:jpg|jpeg|png)"'
+)
+_fotos_cache: dict[str, tuple[float, dict]] = {}
+_FOTOS_TTL = 24 * 3600
+_FOTOS_MAX = 2000
+
+
+def _leer_fotos(codigo: str) -> list[dict]:
+    with httpx.Client(follow_redirects=True, timeout=20, headers={"User-Agent": "SATO-alerta-temprana (consulta publica)"}) as cli:
+        # la ficha fija la obra en la sesion y redirige al resumen ejecutivo
+        r = cli.get(f"{INFOBRAS}/InfobrasWeb/Mapa/Obra", params={"ObraId": codigo})
+        r.raise_for_status()
+    vistos, fotos = set(), []
+    for mes, ruta in _FOTO.findall(r.text):
+        if ruta in vistos:
+            continue
+        vistos.add(ruta)
+        fotos.append({"mes": mes.title(), "url": f"{INFOBRAS}{ruta}&contentType=image/jpg"})
+    return fotos[::-1]  # la galeria va del informe mas antiguo al mas reciente
+
+
+@router.get("/{codigo}/fotos")
+def fotos(codigo: str):
+    """Fotos de avance que la entidad reporto a INFOBRAS, de la mas reciente a la mas antigua (maximo 24)."""
+    if not codigo.isdigit() or len(codigo) > 9:
+        raise HTTPException(422, "codigo invalido")
+    ahora = time.time()
+    hit = _fotos_cache.get(codigo)
+    if hit and ahora - hit[0] < _FOTOS_TTL:
+        return hit[1]
+    ficha = f"{INFOBRAS}/InfobrasWeb/Mapa/Obra?ObraId={codigo}"
+    try:
+        lista = _leer_fotos(codigo)
+    except httpx.HTTPError:
+        # el portal no respondio: se informa sin fotos y no se guarda, para reintentar en la proxima visita
+        return {"fotos": [], "total": 0, "ficha": ficha, "disponible": False}
+    out = {"fotos": lista[:24], "total": len(lista), "ficha": ficha, "disponible": True,
+           "fuente": "Contraloria General de la Republica - INFOBRAS, galeria de avance de obras"}
+    if len(_fotos_cache) >= _FOTOS_MAX:
+        _fotos_cache.pop(next(iter(_fotos_cache)))
+    _fotos_cache[codigo] = (ahora, out)
+    return out

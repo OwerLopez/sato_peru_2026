@@ -8,7 +8,8 @@ import { api, ESTADO_OP, fmtFecha, fmtMes, fmtMillones, fmtNum, fmtPct, nombreOb
 import { ListaFactores, VecesPromedio } from '../components/Factores'
 import { Ilustracion } from '../components/Ilustraciones'
 import { Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components/Visual'
-import { fotosDeObra, urlFoto } from '../lib/fotos'
+import { FondoObra, GaleriaInfobras } from '../components/FotosObra'
+import { fotosDeObra } from '../lib/fotos'
 import { CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
@@ -83,12 +84,7 @@ export default function CarteraDetalle() {
       <Migas items={[{ a: '/cartera', l: 'Todas las obras del país' }, { l: 'Ficha de la obra' }]} />
 
       <section className="cartel rounded-3xl" aria-labelledby="titulo-obra">
-        {fotos[0] && (
-          <>
-            <img src={urlFoto(fotos[0])} alt="" style={{ objectPosition: fotos[0].encuadre }} className="ken-burns absolute inset-0 h-full w-full object-cover opacity-40" />
-            <div className="absolute inset-0 bg-gradient-to-r from-noche via-noche/80 to-noche/30" aria-hidden />
-          </>
-        )}
+        <FondoObra codigo={o.codigo_infobras} libres={fotos} />
         <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
         <div className="relative grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.55fr_1fr]">
           <div className="min-w-0">
@@ -216,27 +212,7 @@ export default function CarteraDetalle() {
         </div>
       )}
 
-      {fotos.length > 0 && (
-        <section aria-labelledby="t-fotos">
-          <h2 id="t-fotos" className="mb-3 font-display text-xl font-semibold text-tinta">
-            Fotos
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {fotos.map((f) => (
-              <figure key={f.archivo} className="tarjeta overflow-hidden p-0">
-                <img src={urlFoto(f)} alt={`${f.titulo}, ${f.lugar}`} loading="lazy" style={{ objectPosition: f.encuadre }} className="aspect-[16/10] w-full object-cover" />
-                <figcaption className="p-3 text-xs text-slate-500">
-                  <b className="block text-sm text-slate-900">{f.titulo}</b>
-                  {f.muestra === 'lugar' ? 'Lugar donde se ejecuta la obra. ' : ''}
-                  <a href={f.origen} target="_blank" rel="noreferrer" className="hover:underline">
-                    Foto: {f.autor} · {f.licencia} · Wikimedia Commons
-                  </a>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+      <GaleriaInfobras codigo={o.codigo_infobras} libres={fotos} />
 
       {d.corte_observacion && (
         <p className="text-xs text-slate-500">

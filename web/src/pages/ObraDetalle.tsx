@@ -9,7 +9,8 @@ import { useAuth } from '../auth'
 import { ListaFactores, VecesPromedio } from '../components/Factores'
 import { Ilustracion } from '../components/Ilustraciones'
 import { Avance, Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components/Visual'
-import { fotosDeObra, urlFoto } from '../lib/fotos'
+import { FondoObra, GaleriaInfobras } from '../components/FotosObra'
+import { fotosDeObra } from '../lib/fotos'
 import { Cargando, CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, NivelBadge, Paginacion, Panel, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
@@ -89,7 +90,8 @@ export default function ObraDetalle() {
   const nombre = nombreObra(o.denominacion)
   const corto = nombre.length > 120 ? `${nombre.slice(0, 120).replace(/\s+\S*$/, '')}…` : nombre
   const ib = d.data!.infobras
-  const fotos = fotosDeObra(o.codigo_infobras ?? ib?.codigo_infobras)
+  const codigoIb = o.codigo_infobras ?? ib?.codigo_infobras
+  const fotos = fotosDeObra(codigoIb)
   const confianza = cal.data?.alerta_60d.niveles.find((x) => x.nivel === o.nivel)
   const maxShap = Math.max(...suben.map((f) => f.shap), 0.0001)
   const irA = (t: string) => {
@@ -102,12 +104,7 @@ export default function ObraDetalle() {
 
       {/* cartel de obra: quién, dónde, cuánto y qué tan en riesgo está */}
       <section className="cartel rounded-3xl" aria-labelledby="titulo-obra">
-        {fotos[0] && (
-          <>
-            <img src={urlFoto(fotos[0])} alt="" style={{ objectPosition: fotos[0].encuadre }} className="ken-burns absolute inset-0 h-full w-full object-cover opacity-30" />
-            <div className="absolute inset-0 bg-gradient-to-r from-noche via-noche/85 to-noche/40" aria-hidden />
-          </>
-        )}
+        <FondoObra codigo={codigoIb} libres={fotos} />
         <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
         <div className="relative grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.55fr_1fr]">
           <div className="min-w-0">
@@ -252,32 +249,17 @@ export default function ObraDetalle() {
         </div>
       )}
 
-      {(ib?.avance_fisico_programado != null || fotos.length > 0) && (
-        <div className="grid gap-5 lg:grid-cols-3">
-          {ib?.avance_fisico_programado != null && (
-            <section className="tarjeta p-5" aria-labelledby="t-avance">
-              <h2 id="t-avance" className="font-display text-xl font-semibold text-tinta">
-                Avance de la obra
-              </h2>
-              <p className="mb-4 text-xs text-slate-500">Según INFOBRAS (Contraloría)</p>
-              <Avance programado={ib.avance_fisico_programado} real={ib.avance_fisico_real} />
-              {ib.existe_paralizacion && <p className="mt-3 rounded-lg bg-alto-suave px-3 py-2 text-sm font-semibold text-alto">Registrada como paralizada{ib.causal_paralizacion ? `: ${ib.causal_paralizacion}` : ''}.</p>}
-            </section>
-          )}
-          {fotos.map((f) => (
-            <figure key={f.archivo} className="tarjeta overflow-hidden p-0">
-              <img src={urlFoto(f)} alt={`${f.titulo}, ${f.lugar}`} loading="lazy" style={{ objectPosition: f.encuadre }} className="aspect-[16/10] w-full object-cover" />
-              <figcaption className="p-3 text-xs text-slate-500">
-                <b className="block text-sm text-slate-900">{f.titulo}</b>
-                {f.muestra === 'lugar' ? 'Lugar donde se ejecuta la obra. ' : ''}
-                <a href={f.origen} target="_blank" rel="noreferrer" className="hover:underline">
-                  Foto: {f.autor} · {f.licencia}
-                </a>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+      {ib?.avance_fisico_programado != null && (
+        <section className="tarjeta p-5" aria-labelledby="t-avance">
+          <h2 id="t-avance" className="font-display text-xl font-semibold text-tinta">
+            Avance de la obra
+          </h2>
+          <p className="mb-4 text-xs text-slate-500">Según INFOBRAS (Contraloría)</p>
+          <Avance programado={ib.avance_fisico_programado} real={ib.avance_fisico_real} />
+          {ib.existe_paralizacion && <p className="mt-3 rounded-lg bg-alto-suave px-3 py-2 text-sm font-semibold text-alto">Registrada como paralizada{ib.causal_paralizacion ? `: ${ib.causal_paralizacion}` : ''}.</p>}
+        </section>
       )}
+      <GaleriaInfobras codigo={codigoIb} libres={fotos} />
 
       <Tabs.Root value={tab} onValueChange={setTab} id="secciones-ficha" className="scroll-mt-24">
         <Tabs.List className="pestanas" aria-label="Secciones de la ficha">
