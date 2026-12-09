@@ -457,18 +457,18 @@ function Explorar({ d }: { d: Resumen }) {
     { a: '/laboratorio', t: '¿Acierta?', x: 'Cómo se comprobó', i: 'acierto' },
   ]
   return (
-    <nav aria-label="Explorar SATO" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+    <nav aria-label="Explorar SATO" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-2.5 xl:pr-20">
       {TARJETAS.map((c) => (
-        <Link key={c.a} to={c.a} viewTransition className="tarjeta-explorar vidrio group relative flex items-center gap-3 overflow-hidden rounded-2xl p-3 xl:flex-col xl:items-start xl:gap-1 xl:p-3.5">
-          <Ilustracion nombre={c.i} className="h-16 w-20 shrink-0 xl:h-[4.25rem] xl:w-24" />
+        <Link key={c.a} to={c.a} viewTransition className="tarjeta-explorar vidrio group relative flex items-center gap-3 overflow-hidden rounded-2xl p-3 xl:gap-2.5 xl:py-2.5">
+          <Ilustracion nombre={c.i} className="h-16 w-20 shrink-0 xl:h-11 xl:w-14" />
           <span className="min-w-0">
-            <span className="flex items-center gap-1.5 font-display text-[1.05rem] leading-tight font-semibold text-tinta">
+            <span className="flex items-center gap-1.5 pr-8 font-display text-[1.05rem] leading-tight font-semibold text-tinta xl:text-[0.95rem]">
               {c.t}
               <ArrowRight className="size-4 text-senal opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
             </span>
             <span className="block truncate text-xs text-slate-500">{c.x}</span>
           </span>
-          {c.n && <span className="num absolute top-2.5 right-2.5 rounded-full bg-senal px-2 py-0.5 font-display text-xs font-bold text-noche">{c.n}</span>}
+          {c.n && <span className="num absolute top-2 right-2 rounded-full bg-senal px-2 py-0.5 font-display text-xs font-bold text-noche">{c.n}</span>}
         </Link>
       ))}
     </nav>

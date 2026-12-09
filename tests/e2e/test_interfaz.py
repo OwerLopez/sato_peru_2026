@@ -263,3 +263,21 @@ def test_portada_lleva_al_ingreso_y_al_centro_de_control(pagina):
 def test_ruta_login_antigua_redirige_al_ingreso(pagina):
     pagina.goto(URL + "/login", wait_until="networkidle")
     assert pagina.url.endswith("/ingresar")
+
+
+def test_centro_de_control_a_pantalla_completa(navegador):
+    # en escritorio el mapa ocupa todo el ancho: sin barra lateral fija; el menú se abre como cajón
+    ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE")
+    try:
+        pg = ctx.new_page()
+        _ir(pg, "/panel")
+        lateral = pg.locator("aside").filter(has=pg.get_by_role("link", name="Estado del sistema"))
+        assert lateral.count() == 0 or not lateral.first.is_visible()
+        pg.get_by_role("button", name="Abrir menú").click()
+        pw.expect(pg.get_by_role("dialog").get_by_role("link", name=re.compile("Alertas de atraso"))).to_be_visible()
+        pg.keyboard.press("Escape")
+        # en las demás páginas la barra lateral sigue fija
+        _ir(pg, "/obras")
+        pw.expect(pg.locator("aside").get_by_role("link", name=re.compile("Alertas de atraso")).first).to_be_visible()
+    finally:
+        ctx.close()

@@ -12,6 +12,7 @@ autorización o un recurso listado en `docs/BLOCKERS.md`.
 | 3 | 🔒 Publicar la rama y ejecutar el CI endurecido (SBOM, gitleaks, auditorías) | CI verde en GitHub | B5 |
 | 4 | Pruebas de `sato/serving/release.py` y `sato/exante/` | Cobertura de líneas ≥ 60 % (hoy 44 %) | — |
 | 5 | Prueba automatizada de la selección de régimen con la base real | RF-09 verificado | — |
+| 6 | Centro de control a pantalla completa: el mapa del Perú es el protagonista, sin barra lateral fija; el menú se abre como cajón y los paneles Resumen/Análisis se pliegan a los costados (hecho en `/panel` el 08-12-2026). Falta llevar el mismo criterio a las listas de obras y cartera, y probarlo con 5 personas | En escritorio el mapa ocupa todo el ancho; 5 personas encuentran el menú y abren/cierran los paneles sin ayuda | — |
 
 ## Siguiente (1–3 meses)
 

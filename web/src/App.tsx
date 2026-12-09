@@ -310,7 +310,7 @@ function SelectorAmbito({ id, className = '', alCambiar, autoFocus }: { id?: str
   )
 }
 
-function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
+function BarraSuperior({ abrirMenu, inmersivo }: { abrirMenu: () => void; inmersivo: boolean }) {
   const { usuario, logout } = useAuth()
   const { pathname } = useLocation()
   const [panel, setPanel] = useState<{ ruta: string; tipo: 'buscar' | 'ambito' } | null>(null)
@@ -330,13 +330,13 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
         if (e.key === 'Escape' && activo) cerrarPanel()
       }}
       style={{ zIndex: 'var(--z-cabecera)' }}
-      className="sticky top-0 border-b border-white/[0.07] bg-fondo/80 backdrop-blur-xl"
+      className={`sticky top-0 border-b border-white/[0.07] bg-fondo/80 backdrop-blur-xl ${inmersivo ? 'xl:border-transparent xl:bg-transparent xl:bg-gradient-to-b xl:from-noche/90 xl:via-noche/50 xl:to-transparent xl:backdrop-blur-none' : ''}`}
     >
       <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
-        <button className="btn-fantasma size-11 p-0 lg:hidden" onClick={abrirMenu} aria-label="Abrir menú">
+        <button className={inmersivo ? 'vidrio grid size-11 place-items-center rounded-xl text-white transition-colors hover:border-senal/60 hover:text-senal' : 'btn-fantasma size-11 p-0 lg:hidden'} onClick={abrirMenu} aria-label="Abrir menú" title="Menú">
           <Menu className="size-5" />
         </button>
-        <div className="lg:hidden">
+        <div className={inmersivo ? '' : 'lg:hidden'}>
           <Marca compacta />
         </div>
         {ESTATICO ? (
@@ -493,6 +493,9 @@ function Pagina({ children }: { children: ReactNode }) {
 
 function Tablero() {
   const [menu, setMenu] = useState(false)
+  // En el centro de control el mapa ocupa toda la pantalla: sin barra lateral; el menú se abre como cajón flotante
+  const inmersivo = useLocation().pathname === '/panel'
+  const soloMovil = inmersivo ? '' : 'lg:hidden'
   const [compacta, setCompacta] = useState(() => {
     try {
       return localStorage.getItem(CLAVE_RAIL) === '1'
@@ -521,14 +524,14 @@ function Tablero() {
       <div className="flex">
         <aside
           style={{ zIndex: 'var(--z-lateral)' }}
-          className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 ease-out lg:block ${compacta ? 'w-[76px]' : 'w-72'}`}
+          className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 ease-out ${inmersivo ? '' : 'lg:block'} ${compacta ? 'w-[76px]' : 'w-72'}`}
         >
           <Navegacion compacta={compacta} alternar={alternarRail} />
         </aside>
         <Dialog.Root open={menu} onOpenChange={setMenu}>
           <Dialog.Portal>
-            <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 bg-noche/70 backdrop-blur-[2px] lg:hidden" />
-            <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className="fixed inset-y-0 left-0 w-80 max-w-[88vw] animate-deslizar-izq shadow-2xl lg:hidden">
+            <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className={`fixed inset-0 bg-noche/70 backdrop-blur-[2px] ${soloMovil}`} />
+            <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className={`fixed inset-y-0 left-0 w-80 max-w-[88vw] animate-deslizar-izq shadow-2xl ${soloMovil}`}>
               <Dialog.Title className="sr-only">Menú</Dialog.Title>
               <Dialog.Description className="sr-only">Navegación principal de SATO</Dialog.Description>
               <Dialog.Close className="absolute top-5 right-3 z-10 grid size-10 place-items-center rounded-md text-slate-600 hover:bg-white/10 hover:text-white" aria-label="Cerrar menú">
@@ -539,8 +542,12 @@ function Tablero() {
           </Dialog.Portal>
         </Dialog.Root>
         <div className="flex min-w-0 flex-1 flex-col">
-          <BarraSuperior abrirMenu={() => setMenu(true)} />
-          <main id="contenido" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-[1600px] flex-1 px-4 pt-6 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-7">
+          <BarraSuperior abrirMenu={() => setMenu(true)} inmersivo={inmersivo} />
+          <main
+            id="contenido"
+            tabIndex={-1}
+            className={`mx-auto min-h-[calc(100vh-4rem)] w-full flex-1 px-4 pt-6 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-7 ${inmersivo ? 'max-w-none xl:px-5 xl:pt-2' : 'max-w-[1600px]'}`}
+          >
             <Pagina>
               <Routes>
                 <Route path="/panel" element={<Panorama />} />
