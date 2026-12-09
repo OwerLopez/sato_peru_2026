@@ -17,6 +17,7 @@ import argparse
 import datetime as dt
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -88,6 +89,21 @@ def respaldo(neon: str) -> Path:
                  "-f", f"/respaldos/{destino.name}", neon])
     log.info("respaldo de Neon: %s (%.0f MB)", destino, destino.stat().st_size / 1e6)
     return destino
+
+
+def asegurar_admin(neon: str) -> None:
+    """Crea o actualiza en Neon el administrador de SATO_ADMIN_EMAIL/SATO_ADMIN_PASSWORD (usuarios no se publican desde local)."""
+    from sato.serving import load_db
+
+    antes = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = neon
+    try:
+        load_db.ensure_admin()
+    finally:
+        if antes is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = antes
 
 
 def migrar(neon: str) -> list[str]:
@@ -175,6 +191,7 @@ def main() -> None:
         respaldo(neon)
         log.info("migraciones aplicadas en Neon: %s", migrar(neon) or "ninguna pendiente")
         reemplazar(neon)
+        asegurar_admin(neon)
 
 
 if __name__ == "__main__":

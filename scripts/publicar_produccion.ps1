@@ -15,7 +15,7 @@ if (Test-Path $envFile) {
         }
     }
 }
-Remove-Item Env:SATO_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+# SATO_ADMIN_EMAIL y SATO_ADMIN_PASSWORD se conservan: la publicacion asegura ese administrador en Neon
 $env:SATO_DATABASE_URL = "postgresql+psycopg://$($env:POSTGRES_USER):$($env:POSTGRES_PASSWORD)@127.0.0.1:5432/$($env:POSTGRES_DB)"
 $env:SATO_DATA = 'C:\Users\User\Documentos\PROYECTO GPS\data'
 $env:PYTHONIOENCODING = 'utf-8'
