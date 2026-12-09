@@ -274,6 +274,9 @@ def load_cartera(conn: psycopg.Connection, cart: pd.DataFrame, cartera: Path, me
     copy_df(conn, "cartera_explicacion", E[["riesgo_id", "rango", "feature", "grupo", "valor", "shap", "descripcion"]])
     card = json.loads((cartera / "cartera_card.json").read_text(encoding="utf-8"))
     conn.execute("insert into sato.configuracion values ('modelo_cartera', %s)", (json.dumps(card, default=str),))
+    ta = cartera / "termino_avance.json"  # sato.exante.termino_avance: fecha de termino segun el avance fisico
+    if ta.exists():
+        conn.execute("insert into sato.configuracion values ('termino_avance', %s)", (ta.read_text(encoding="utf-8"),))
 
 
 def load(release: Path = ARTIFACTS / "release", cartera: Path = ARTIFACTS / "cartera") -> dict:

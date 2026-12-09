@@ -23,7 +23,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.routes import cartera, impacto
 from sato.api.routes.informe import (
     ANCHO,
@@ -147,16 +147,52 @@ def _actor(tipo: str, clave: str | None) -> dict | None:
                      from perfil_actor where tipo = :t and clave = :c""", t=tipo, c=clave)
 
 
+def _dia(x) -> str:
+    """dd/mm/aaaa de una fecha o de su texto ISO."""
+    if isinstance(x, str):
+        try:
+            x = dt.date.fromisoformat(x[:10])
+        except ValueError:
+            return x
+    return _fecha(x)
+
+
+def _mes_anio(x) -> str:
+    d = dt.date.fromisoformat(x[:10]) if isinstance(x, str) else x
+    return f"{('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre')[d.month - 1]} de {d.year}"
+
+
+def _avance_txt(sit: dict) -> str:
+    if sit.get("avance_fisico") is None:
+        return ""
+    cuando = f" ({_mes_anio(sit['mes_avance'] + '-01')})" if sit.get("mes_avance") else ""
+    return f"{sit['avance_fisico']:.0f} % de avance físico{cuando}"
+
+
 def componer(o: dict, vigente: dict | None, termino: dict, actores: list[dict], paralizaciones: list[dict],
-             fotos: dict, hoy: dt.date) -> dict:
-    """Dictamen con reglas explicitas: nivel del modelo + senales de los datos oficiales -> titular, senales y acciones."""
+             fotos: dict, hoy: dt.date, sit: dict | None = None) -> dict:
+    """Dictamen con reglas explicitas: nivel del modelo + senales de los datos oficiales -> titular, senales y acciones.
+
+    `sit` (situacion de hoy, ver sato.api.situacion) cambia la pregunta: con el plazo vigente vencido el retraso ya es un
+    hecho y el dictamen habla de cuanto lleva y cuando terminaria; si INFOBRAS la reporta terminada, no hay que anticipar.
+    """
     senales: list[dict] = []
     acciones: list[str] = []
+    sit = sit or {}
 
     def senal(texto: str, agrava: bool = True):
         senales.append({"texto": texto, "agrava": agrava})
 
     activa = o.get("estado_operativo") == "ACTIVA"
+    if activa and sit.get("fase") == "TERMINADA":
+        al = f" al {_dia(sit['estado_al'])}" if sit.get("estado_al") else ""
+        avance = f" con {_avance_txt(sit)}" if sit.get("avance_fisico") is not None else ""
+        if vigente:
+            senal(f"SATO estimó un riesgo {vigente['nivel'].lower()} de terminar con retraso mientras estaba en ejecución.", False)
+        fin = sit.get("fin_vigente")
+        return {"titular": f"INFOBRAS la reporta {(sit.get('estado') or 'terminada').lower()}{al}{avance}", "tono": "BAJO",
+                "senales": senales, "acciones": ["Verificar en la liquidación si terminó dentro de su plazo vigente"
+                                                 + (f" ({_dia(fin)})." if fin else ".")], "activa": False}
     if not activa:
         obs = o.get("retraso_significativo")
         sp = o.get("sobreplazo")
@@ -174,15 +210,42 @@ def componer(o: dict, vigente: dict | None, termino: dict, actores: list[dict], 
         senal(f"La Contraloría la reportó paralizada al {_fecha(u['fecha_corte'])}{causal}.")
         acciones.append("Revisar el informe de control de la Contraloría y si la causal de paralización ya se resolvió.")
 
-    fin = o.get("fin_programado")
-    if fin and fin < hoy:
-        senal(f"Su plazo programado venció el {_fecha(fin)} ({(hoy - fin).days:,} días) y sigue en ejecución.")
-        acciones.append("Confirmar si hay ampliaciones de plazo aprobadas; si no las hay, evaluar la penalidad por mora.")
+    vencida = sit.get("fase") == "VENCIDA"
+    if sit:
+        fin_v = sit.get("fin_vigente")
+        if vencida:
+            ampl = f", ya reprogramado desde el {_dia(sit['fin_original'])}" if sit.get("reprogramado") else ""
+            al = f"; al {_dia(sit['estado_al'])} seguía en ejecución" if sit.get("estado_al") else "; sigue en ejecución"
+            avance = f" con {_avance_txt(sit)}" if sit.get("avance_fisico") is not None else ""
+            senal(f"Su plazo vigente venció el {_dia(fin_v)}{ampl} (hace {sit['dias_vencida']:,} días){al}{avance}.")
+            acciones.append("Exigir a la entidad un cronograma de recuperación con fecha de término comprometida y "
+                            "evaluar la penalidad por mora si el atraso no tiene ampliación aprobada.")
+    else:
+        fin = o.get("fin_programado")
+        if fin and fin < hoy:
+            vencida = True
+            senal(f"Su plazo programado venció el {_fecha(fin)} ({(hoy - fin).days:,} días) y sigue en ejecución.")
+            acciones.append("Confirmar si hay ampliaciones de plazo aprobadas; si no las hay, evaluar la penalidad por mora.")
 
     if termino.get("disponible"):
         dias = termino.get("dias_atraso_esperados") or 0
-        if dias > 0:
-            senal(f"Obras parecidas se atrasan en promedio {dias:,} días; terminaría hacia el {_fecha(termino['termino_probable'])}.", dias >= 30)
+        rango = f" (rango del 80 %: {_dia(termino['termino_desde'])} a {_dia(termino['termino_hasta'])})"
+        fin_v = sit.get("fin_vigente") if sit else None
+        if termino.get("metodo") == "avance":
+            parecidas = "con el plazo ya vencido " if dt.date.fromisoformat(str(termino["avance_al"])[:10]) > o["fin_programado"] else ""
+            tarde = (dt.date.fromisoformat(str(termino["termino_probable"])[:10]) - dt.date.fromisoformat(fin_v)).days if fin_v else 0
+            al = dt.date.fromisoformat(str(termino["avance_al"])[:10])
+            meses = max(1, round((dt.date.fromisoformat(str(termino["termino_probable"])[:10]) - al).days / 30.44))
+            senal(f"De las obras ya terminadas que reportaron un avance parecido ({termino['avance_fisico']:.0f} %) {parecidas}, la mitad "
+                  f"tardó más de {meses} {'mes' if meses == 1 else 'meses'} en terminar desde ese reporte: fecha probable "
+                  f"{_dia(termino['termino_probable'])}{rango}.".replace(" ,", ","), vencida or tarde > 30)
+            if not vencida and tarde > 30:
+                acciones.append("Pedir a la entidad cómo recuperará el ritmo de avance para cumplir su plazo vigente.")
+        elif termino.get("condicionado"):
+            senal(f"Obras parecidas que seguían abiertas con este mismo atraso terminaron hacia el "
+                  f"{_dia(termino['termino_probable'])}{rango}.")
+        elif dias > 0:
+            senal(f"Obras parecidas se atrasan en promedio {dias:,} días; terminaría hacia el {_dia(termino['termino_probable'])}.", dias >= 30)
 
     grupos = fotos.get("repetidas") or []
     if grupos:
@@ -211,7 +274,10 @@ def componer(o: dict, vigente: dict | None, termino: dict, actores: list[dict], 
 
     agravantes = sum(s["agrava"] for s in senales)
     nivel = (vigente or {}).get("nivel")
-    if nivel == "ALTO" or (nivel == "MEDIO" and agravantes >= 2) or agravantes >= 3:
+    if vencida and sit:
+        avance = f" y va en {sit['avance_fisico']:.0f} % de avance" if sit.get("avance_fisico") is not None else ""
+        titular, tono = f"Atraso confirmado: su plazo venció hace {sit['dias_vencida']:,} días{avance}", "ALTO"
+    elif nivel == "ALTO" or (nivel == "MEDIO" and agravantes >= 2) or agravantes >= 3:
         titular, tono = "Revisar ahora: es probable que esta obra termine con un retraso significativo", "ALTO"
         acciones.insert(0, "Pedir a la entidad el cronograma vigente y la última valorización, y contrastarlos con el avance real.")
     elif nivel == "MEDIO" or agravantes >= 1:
@@ -237,6 +303,10 @@ def datos_obra(codigo: str, revisar_fotos: bool = True) -> dict:
     razones = db.rows("""select rango, descripcion, valor, shap from cartera_explicacion where riesgo_id = :r
                          order by rango limit 6""", r=vigente["id"]) if vigente else []
     termino = impacto.termino(codigo) if o.get("estado_operativo") == "ACTIVA" else {"disponible": False}
+    try:
+        sit = cartera.situacion_de(o, lake.infobras(codigo))
+    except Exception:  # noqa: BLE001 - sin lakehouse se usa solo la ficha guardada y la cartera
+        sit = cartera.situacion_de(o, None)
     actores = [a for a in (_actor("entidad", o.get("codigo_entidad")), _actor("contratista", o.get("ruc_ejecucion"))) if a]
     paralizaciones = db.rows("""select fecha_corte, avance_fisico, causal from contraloria_paralizada
                                 where codigo_infobras = :c or (cui = :cui and :cui is not null) order by fecha_corte""",
@@ -258,13 +328,24 @@ def datos_obra(codigo: str, revisar_fotos: bool = True) -> dict:
     hoy = dt.date.today()
     return {"obra": o, "vigente": vigente, "serie": serie[-12:], "razones": razones, "termino": termino, "actores": actores,
             "paralizaciones": paralizaciones, "fotos": fotos, "umbrales": card.get("umbrales"),
-            "veredicto": componer(o, vigente, termino, actores, paralizaciones, fotos, hoy),
+            "situacion": sit, "veredicto": componer(o, vigente, termino, actores, paralizaciones, fotos, hoy, sit),
             "emitido": dt.datetime.now(), "codigo": codigo}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # PDF
 # ---------------------------------------------------------------------------------------------------------------------
+
+def _kpi_plazo(o: dict, sit: dict) -> tuple[str, str, str]:
+    """Plazo vigente (con ampliaciones) y, si lo hay, el ultimo avance fisico reportado o los dias de atraso."""
+    fin = sit.get("fin_vigente") or o.get("fin_programado")
+    detalle = nombre_legible(sit.get("estado") or o.get("estado_ejecucion")) or ""
+    if sit.get("avance_fisico") is not None:
+        detalle = f"{sit['avance_fisico']:.1f} % de avance".replace(".", ",")
+    if sit.get("fase") == "VENCIDA":
+        detalle = f"vencido hace {sit['dias_vencida']:,} días; " + detalle
+    return ("Plazo vigente" if sit.get("reprogramado") else "Término programado", _dia(fin), detalle)
+
 
 def construir_pdf(d: dict) -> bytes:
     st = _estilos()
@@ -291,7 +372,7 @@ def construir_pdf(d: dict) -> bytes:
 
     kpis = [("Monto", _soles(o.get("costo")), nombre_legible(o.get("modalidad")) or ""),
             ("Inicio", _fecha(o.get("fecha_inicio")), f"plazo de {o['plazo_dias']:,} días" if o.get("plazo_dias") else ""),
-            ("Término programado", _fecha(o.get("fin_programado")), nombre_legible(o.get("estado_ejecucion")) or ""),
+            _kpi_plazo(o, d.get("situacion") or {}),
             ("Término probable", _fecha(d["termino"].get("termino_probable")) if d["termino"].get("disponible") else "—",
              f"costo del atraso {_soles(d['termino'].get('costo_atraso'))}" if d["termino"].get("disponible") else "sin estimación")]
     celdas = [[Paragraph(f"<font size=7 color='#4b5a6d'><b>{escape(t.upper())}</b></font><br/><font size=11.5><b>{escape(str(x))}</b></font><br/>"
@@ -442,7 +523,7 @@ def _validar(codigo: str) -> str:
 def veredicto(codigo: str, fotos: bool = True):
     """Veredicto en JSON (lo mismo que el PDF), para mostrarlo en la ficha de la obra."""
     d = datos_obra(_validar(codigo), revisar_fotos=fotos)
-    return {k: d[k] for k in ("veredicto", "vigente", "termino", "actores", "paralizaciones", "fotos")}
+    return {k: d[k] for k in ("veredicto", "vigente", "termino", "actores", "paralizaciones", "fotos", "situacion")}
 
 
 @router.get("/cartera/{codigo}/informe.pdf")

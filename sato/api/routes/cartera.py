@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -9,8 +10,9 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 
-from sato.api import db, lake
+from sato.api import db, lake, situacion
 from sato.api.cache import cacheado
+from sato.api.situacion import leer_ficha
 
 router = APIRouter(prefix="/cartera", tags=["cartera"])
 
@@ -76,10 +78,17 @@ def detalle(codigo: str):
     enlaces = [{"fuente": "INFOBRAS - Contraloria", "url": f"https://infobras.contraloria.gob.pe/InfobrasWeb/Mapa/Sumario?ObraId={codigo}"}]
     if c["cui"]:
         enlaces.append({"fuente": "MEF - Seguimiento de inversiones (SSI)", "url": f"https://ofi5.mef.gob.pe/ssi/Ssi/Index?codigo={c['cui']}&tipo=2"})
+    sit = situacion_de(c, ib)
     return {"obra": c, "riesgos": riesgos, "explicaciones": expl, "siaf_mensual": siaf, "infobras": ib, "contraloria_paralizada": par,
+            "situacion": sit,
             "enlaces": enlaces, "umbrales": card.get("umbrales") if card else None,
             "corte_observacion": card.get("obs_end") if card else None,
             "version_temporal": card.get("version_temporal") if card else None}
+
+
+def situacion_de(c: dict, ib: dict | None) -> dict:
+    """Situacion de hoy (en plazo, vencida, paralizada o terminada) con la ficha de INFOBRAS y el dato abierto."""
+    return situacion.situacion(c, ib, ficha_guardada(c["codigo_infobras"]), dt.date.today())
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -110,13 +119,25 @@ def portal_habilitado() -> bool:
     return os.environ.get("SATO_INFOBRAS_PORTAL", "1") != "0"
 
 
-def _leer_fotos(codigo: str) -> list[dict]:
+def _leer_portal(codigo: str) -> tuple[list[dict], dict | None]:
+    """Fotos de avance y estado oficial (estado, % de avance, fechas) de la ficha publica de una obra."""
     with httpx.Client(follow_redirects=True, timeout=12, headers={"User-Agent": "SATO-alerta-temprana (consulta publica)"}) as cli:
         # la ficha fija la obra en la sesion y redirige al resumen ejecutivo
         r = cli.get(f"{INFOBRAS}/InfobrasWeb/Mapa/Obra", params={"ObraId": codigo})
         r.raise_for_status()
+    ficha = leer_ficha(r.text)
+    if ficha:
+        ficha["consultado"] = time.strftime("%Y-%m-%d")
+    return _fotos_de(r.text), ficha
+
+
+def _leer_fotos(codigo: str) -> list[dict]:
+    return _leer_portal(codigo)[0]
+
+
+def _fotos_de(pagina: str) -> list[dict]:
     vistos, fotos = set(), []
-    for mes, ruta in _FOTO.findall(r.text):
+    for mes, ruta in _FOTO.findall(pagina):
         if ruta in vistos:
             continue
         vistos.add(ruta)
@@ -133,13 +154,29 @@ def _galeria_guardada(codigo: str) -> tuple[float, dict] | None:
     return (float(r["t"]), {"fotos": r["fotos"], "total": r["total"]}) if r else None
 
 
-def _guardar_galeria(codigo: str, fotos: list[dict], total: int) -> None:
+def _guardar_galeria(codigo: str, fotos: list[dict], total: int, ficha: dict | None = None) -> None:
     try:
-        db.execute("""insert into infobras_galeria (codigo_infobras, fotos, total, consultado_en) values (:c, cast(:f as jsonb), :t, now())
-                      on conflict (codigo_infobras) do update set fotos = excluded.fotos, total = excluded.total, consultado_en = now()""",
-                   c=codigo, f=json.dumps(fotos), t=total)
+        db.execute("""insert into infobras_galeria (codigo_infobras, fotos, total, consultado_en, ficha)
+                      values (:c, cast(:f as jsonb), :t, now(), cast(:fi as jsonb))
+                      on conflict (codigo_infobras) do update set fotos = excluded.fotos, total = excluded.total,
+                      consultado_en = now(), ficha = coalesce(excluded.ficha, infobras_galeria.ficha)""",
+                   c=codigo, f=json.dumps(fotos), t=total, fi=json.dumps(ficha) if ficha else None)
     except Exception:  # noqa: BLE001
-        pass
+        try:  # base sin la migracion 008: se guarda la galeria sin la ficha
+            db.execute("""insert into infobras_galeria (codigo_infobras, fotos, total, consultado_en) values (:c, cast(:f as jsonb), :t, now())
+                          on conflict (codigo_infobras) do update set fotos = excluded.fotos, total = excluded.total, consultado_en = now()""",
+                       c=codigo, f=json.dumps(fotos), t=total)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def ficha_guardada(codigo: str) -> dict | None:
+    """Estado oficial de la obra segun la ultima copia de su ficha de INFOBRAS (migracion 008); None si no hay."""
+    try:
+        r = db.one("select ficha from infobras_galeria where codigo_infobras = :c and ficha is not null", c=codigo)
+    except Exception:  # noqa: BLE001
+        return None
+    return r["ficha"] if r else None
 
 
 def _respuesta(codigo: str, fotos: list[dict], total: int, consultado: float, desactualizada: bool = False) -> dict:
@@ -170,7 +207,7 @@ def fotos(codigo: str):
         try:
             if not con_portal or ahora < _portal_caido_hasta:
                 raise httpx.ConnectError("portal de INFOBRAS no disponible desde este servidor")
-            lista = _leer_fotos(codigo)
+            lista, ficha = _leer_portal(codigo)
         except httpx.HTTPError:
             if con_portal and ahora >= _portal_caido_hasta:
                 _portal_caido_hasta = ahora + _PAUSA_PORTAL
@@ -179,7 +216,7 @@ def fotos(codigo: str):
             # el portal no respondio: se informa sin fotos y no se guarda, para reintentar en la proxima visita
             return {"fotos": [], "total": 0, "ficha": f"{INFOBRAS}/InfobrasWeb/Mapa/Obra?ObraId={codigo}", "disponible": False}
         out = _respuesta(codigo, lista[:24], len(lista), ahora)
-        _guardar_galeria(codigo, out["fotos"], out["total"])
+        _guardar_galeria(codigo, out["fotos"], out["total"], ficha)
     if len(_fotos_cache) >= _FOTOS_MAX:
         _fotos_cache.pop(next(iter(_fotos_cache)))
     _fotos_cache[codigo] = (ahora, out)

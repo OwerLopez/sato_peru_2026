@@ -33,10 +33,10 @@ def obras_activas(limite: int | None = None) -> list[dict]:
 
 
 def una(codigo: str, con_huella: bool, intentos: int = 3) -> int:
-    """Lee y guarda la galeria de una obra; devuelve cuantas fotos quedaron con huella."""
+    """Lee y guarda la galeria y el estado oficial de una obra; devuelve cuantas fotos quedaron con huella."""
     for i in range(intentos):
         try:
-            lista = cartera._leer_fotos(codigo)
+            lista, ficha = cartera._leer_portal(codigo)
             break
         except httpx.HTTPError:
             if i + 1 == intentos:
@@ -46,7 +46,7 @@ def una(codigo: str, con_huella: bool, intentos: int = 3) -> int:
     if con_huella and fotos:
         recientes, _ = veredicto.huellas(fotos[:HUELLAS_POR_OBRA], presupuesto=60)
         fotos = [{k: v for k, v in f.items() if k != "hash" or v} for f in recientes] + fotos[HUELLAS_POR_OBRA:]
-    cartera._guardar_galeria(codigo, fotos, len(lista))
+    cartera._guardar_galeria(codigo, fotos, len(lista), ficha)
     return sum(1 for f in fotos if f.get("hash"))
 
 

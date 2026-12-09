@@ -48,7 +48,7 @@ def test_portal_caido_no_rompe_la_ficha(monkeypatch):
     def falla(_):
         raise httpx.ConnectError("sin red")
 
-    monkeypatch.setattr(cartera, "_leer_fotos", falla)
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=falla: (_f(c), None))
     cartera._fotos_cache.pop("999", None)
     r = cartera.fotos("999")
     assert r["fotos"] == [] and r["disponible"] is False and "999" not in cartera._fotos_cache
@@ -60,7 +60,7 @@ def test_portal_caido_devuelve_la_ultima_copia_guardada(monkeypatch):
         raise httpx.ConnectError("sin red")
 
     vieja = (0.0, {"fotos": [{"mes": "Ene 2026", "url": "u"}], "total": 1})
-    monkeypatch.setattr(cartera, "_leer_fotos", falla)
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=falla: (_f(c), None))
     monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: vieja)
     cartera._fotos_cache.pop("998", None)
     r = cartera.fotos("998")
@@ -72,7 +72,7 @@ def test_copia_reciente_evita_consultar_el_portal(monkeypatch):
     def no_llamar(_):
         raise AssertionError("no debia consultar el portal")
 
-    monkeypatch.setattr(cartera, "_leer_fotos", no_llamar)
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=no_llamar: (_f(c), None))
     monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: (time.time() - 60, {"fotos": [], "total": 0}))
     cartera._fotos_cache.pop("997", None)
     r = cartera.fotos("997")
@@ -81,9 +81,9 @@ def test_copia_reciente_evita_consultar_el_portal(monkeypatch):
 
 def test_lectura_nueva_se_guarda(monkeypatch):
     guardadas = {}
-    monkeypatch.setattr(cartera, "_leer_fotos", lambda c: [{"mes": "Feb 2026", "url": "a"}, {"mes": "Ene 2026", "url": "b"}])
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=lambda c: [{"mes": "Feb 2026", "url": "a"}, {"mes": "Ene 2026", "url": "b"}]: (_f(c), None))
     monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: None)
-    monkeypatch.setattr(cartera, "_guardar_galeria", lambda c, f, t: guardadas.update({c: (f, t)}))
+    monkeypatch.setattr(cartera, "_guardar_galeria", lambda c, f, t, fi=None: guardadas.update({c: (f, t)}))
     cartera._fotos_cache.pop("996", None)
     r = cartera.fotos("996")
     assert r["total"] == 2 and guardadas["996"][1] == 2
@@ -110,7 +110,7 @@ def test_portal_caido_se_pausa_y_no_se_vuelve_a_esperar(monkeypatch):
         llamadas.append(c)
         raise httpx.ConnectTimeout("sin respuesta")
 
-    monkeypatch.setattr(cartera, "_leer_fotos", falla)
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=falla: (_f(c), None))
     monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: None)
     for c in ("995", "994"):
         cartera._fotos_cache.pop(c, None)
@@ -123,7 +123,7 @@ def test_sin_portal_sirve_la_copia_mensual_sin_consultarlo(monkeypatch):
         raise AssertionError("no debe consultar el portal")
 
     monkeypatch.setenv("SATO_INFOBRAS_PORTAL", "0")
-    monkeypatch.setattr(cartera, "_leer_fotos", no_llamar)
+    monkeypatch.setattr(cartera, "_leer_portal", lambda c, _f=no_llamar: (_f(c), None))
     hace_20_dias = time.time() - 20 * 24 * 3600
     monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: (hace_20_dias, {"fotos": [{"mes": "Nov 2026", "url": "u"}], "total": 1}))
     cartera._fotos_cache.pop("993", None)

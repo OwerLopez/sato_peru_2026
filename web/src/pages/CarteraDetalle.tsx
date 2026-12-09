@@ -11,6 +11,7 @@ import { Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components
 import { FondoObra, GaleriaInfobras } from '../components/FotosObra'
 import { TerminoObra } from '../components/Impacto'
 import { VeredictoObra } from '../components/Veredicto'
+import { AvanceFisico, PanelSituacion, type Situacion } from '../components/Situacion'
 import { fotosDeObra } from '../lib/fotos'
 import { CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
@@ -40,6 +41,7 @@ interface Detalle {
   explicaciones: Record<string, Factor[]>
   siaf_mensual: { mes: string; devengado: number }[]
   contraloria_paralizada: { fecha_corte: string; avance_fisico: number; causal: string }[]
+  situacion?: Situacion
   enlaces: { fuente: string; url: string }[]
   umbrales: Record<string, Umbral> | null
 }
@@ -69,8 +71,12 @@ export default function CarteraDetalle() {
     .sort((a, b) => String(a.mes).localeCompare(String(b.mes)))
   const tasaNivel = actual && u ? u.tasa_por_nivel_test[actual.nivel]?.tasa_retraso_observada : undefined
   const fotos = fotosDeObra(o.codigo_infobras)
+  const sit = d.situacion
+  // plazo vencido, paralizada o ya terminada según INFOBRAS: el riesgo de retraso deja de ser la pregunta
+  const conSituacion = activa && !!sit && ['VENCIDA', 'PARALIZADA', 'TERMINADA'].includes(sit.fase)
   // con resultado aún abierto se muestra la estimación aunque INFOBRAS no tenga datos recientes de la obra
-  const conMedidor = !!actual && (activa || o.retraso_significativo === null)
+  const conMedidor = !!actual && !conSituacion && (activa || o.retraso_significativo === null)
+  const finVigente = sit?.fin_vigente ?? o.fin_programado
   const maxShap = Math.max(...suben.map((f) => f.shap), 0.0001)
   const infobras = d.enlaces.find((e) => /infobras/i.test(e.fuente) && urlSegura(e.url))
   const cifras = (
@@ -93,7 +99,7 @@ export default function CarteraDetalle() {
             <div className="flex flex-wrap gap-2">
               <Ficha icono={<MapPin className="size-4" />}>{[o.distrito, o.provincia, o.departamento].filter(Boolean).map(titulo).join(', ')}</Ficha>
               {o.tipo_obra && <Ficha icono={<Tag className="size-4" />}>{o.tipo_obra}</Ficha>}
-              <Ficha icono={<Activity className="size-4" />}>{o.estado_ejecucion ?? ESTADO_OP[o.estado_operativo] ?? o.estado_operativo}</Ficha>
+              <Ficha icono={<Activity className="size-4" />}>{sit?.estado ?? o.estado_ejecucion ?? ESTADO_OP[o.estado_operativo] ?? o.estado_operativo}</Ficha>
             </div>
             <h1 id="titulo-obra" title={o.nombre} className="mt-4 line-clamp-4 font-display text-2xl leading-tight font-semibold text-white sm:text-[2rem]">
               {nombreObra(o.nombre)}
@@ -123,7 +129,9 @@ export default function CarteraDetalle() {
           </div>
 
           <div className="vidrio rounded-2xl p-5">
-            {conMedidor && actual ? (
+            {conSituacion && sit ? (
+              <PanelSituacion s={sit} riesgos={d.riesgos} />
+            ) : conMedidor && actual ? (
               <>
                 <h2 className="flex items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600">
                   {activa ? 'Riesgo de terminar con retraso' : 'Riesgo estimado al inicio'} <InfoTip termino="retraso_significativo" />
@@ -144,9 +152,14 @@ export default function CarteraDetalle() {
                 <div className="mt-2 text-center">
                   <VecesPromedio score={actual.score} base={u?.tasa_base_test} />
                 </div>
-                {o.fecha_inicio && o.fin_programado && (
+                {o.fecha_inicio && finVigente && (
                   <div className="mt-5">
-                    <LineaTiempo desde={o.fecha_inicio} hasta={o.fin_programado} etiquetaDesde="Inicio" etiquetaHasta="Debe terminar" />
+                    <LineaTiempo desde={o.fecha_inicio} hasta={finVigente} etiquetaDesde="Inicio" etiquetaHasta={sit?.reprogramado ? 'Debe terminar (plazo ampliado)' : 'Debe terminar'} />
+                  </div>
+                )}
+                {sit && sit.avance_fisico != null && (
+                  <div className="mt-4">
+                    <AvanceFisico s={sit} />
                   </div>
                 )}
                 {!activa && <p className="mt-3 text-center text-xs text-slate-500">INFOBRAS no tiene datos recientes de esta obra.</p>}
@@ -168,11 +181,11 @@ export default function CarteraDetalle() {
         </div>
       </section>
 
-      {conMedidor && actual && (
+      {actual && (conMedidor || (conSituacion && sit?.fase !== 'TERMINADA')) && (
         <div className="grid gap-5 lg:grid-cols-3">
           <section className="tarjeta p-5 lg:col-span-2" aria-labelledby="t-razones">
             <h2 id="t-razones" className="font-display text-xl font-semibold text-tinta">
-              Por qué está en este nivel
+              {conSituacion ? 'Por qué SATO anticipó el atraso' : 'Por qué está en este nivel'}
             </h2>
             {suben.length ? (
               <ol className="mt-4 grid gap-3 md:grid-cols-3">

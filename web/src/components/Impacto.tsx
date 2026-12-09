@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CalendarClock, Coins, FileDown, Sheet } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { API, api, fmtFecha, fmtMillones, fmtNum, fmtPct, nombreObra, qs, titulo, type Nivel } from '../api'
+import { API, api, fmtFecha, fmtMes, fmtMillones, fmtNum, fmtPct, nombreObra, qs, titulo, type Nivel } from '../api'
 import { ESTATICO } from '../estatico'
 import { COLOR_NIVEL } from '../lib/colores'
 import { Cargando } from './ui'
@@ -32,6 +32,24 @@ export interface Termino {
   tasa_social: number
   fuente_tasa: string
   validacion: Validacion
+  metodo?: 'avance' | 'riesgo'
+  condicionado?: boolean
+  avance_fisico?: number
+  avance_al?: string
+  faltan_dias?: number
+  validacion_avance?: ValidacionAvance
+}
+interface MetricaAvance {
+  observaciones: number
+  error_mediano_dias: number
+  cobertura: number
+  ancho_mediano_dias: number
+}
+interface ValidacionAvance {
+  ajuste_hasta: number
+  prueba_desde: number
+  tabla: MetricaAvance
+  ritmo_lineal: MetricaAvance
 }
 interface ItemImpacto {
   codigo_infobras: string
@@ -68,6 +86,16 @@ export function NotaValidacion({ v }: { v: Validacion }) {
   )
 }
 
+function NotaAvance({ v }: { v: ValidacionAvance }) {
+  return (
+    <p className="text-xs text-slate-500">
+      Comprobado con {fmtNum(v.tabla.observaciones)} informes de avance de {v.prueba_desde} en adelante, que el cálculo no usó: se equivoca en{' '}
+      <b className="text-slate-800">{fmtNum(v.tabla.error_mediano_dias)} días</b> (mediana) y {fmtPct(v.tabla.cobertura)} terminó dentro del rango, para un objetivo de 80 %.
+      Proyectar el ritmo promedio de avance se equivoca en {fmtNum(v.ritmo_lineal.error_mediano_dias)} días: el último tramo de una obra suele tardar más.
+    </p>
+  )
+}
+
 /** Línea de tiempo: fin programado frente al rango probable de término. */
 export function TerminoObra({ codigo }: { codigo: string | null | undefined }) {
   const q = useTermino(codigo)
@@ -75,9 +103,15 @@ export function TerminoObra({ codigo }: { codigo: string | null | undefined }) {
   if (q.isLoading) return <Cargando filas={3} />
   const d = q.data
   if (!d?.disponible) return null
-  const ini = Math.min(t(d.fin_programado), t(d.termino_desde))
+  const hoy = new Date().toISOString().slice(0, 10)
+  const ini = Math.min(t(d.fin_programado), t(d.termino_desde), t(hoy))
   const fin = t(d.termino_hasta)
   const pos = (iso: string) => `${(100 * (t(iso) - ini)) / Math.max(1, fin - ini)}%`
+  // la marca de hoy solo se dibuja si no se superpone con otra etiqueta (12 % del ancho)
+  const lejos = (iso: string, otras: string[]) => otras.every((o) => Math.abs(t(iso) - t(o)) > 0.12 * Math.max(1, fin - ini))
+  const porAvance = d.metodo === 'avance' && d.avance_fisico != null && !!d.avance_al
+  const meses = (dias: number) => Math.max(1, Math.round(dias / 30.44))
+  const vencidaAlReporte = porAvance && d.avance_al! > d.fin_programado
   return (
     <section className="tarjeta p-5" aria-labelledby="t-termino">
       <div className="flex flex-wrap items-start gap-4">
@@ -89,8 +123,14 @@ export function TerminoObra({ codigo }: { codigo: string | null | undefined }) {
             ¿Cuándo terminaría?
           </h2>
           <p className="text-sm text-slate-600">
-            Lo más probable: <b className="text-white">{fmtFecha(d.termino_probable)}</b>. Debía terminar el {fmtFecha(d.fin_programado)}.
+            Lo más probable: <b className="text-white">{fmtFecha(d.termino_probable)}</b>. Su plazo original vencía el {fmtFecha(d.fin_programado)}.
           </p>
+          {porAvance && (
+            <p className="mt-1 text-sm text-slate-600">
+              Con <b className="text-slate-900">{fmtNum(d.avance_fisico, 1)} %</b> de avance reportado ({fmtMes(d.avance_al)}): de las obras ya terminadas que reportaron un avance parecido
+              {vencidaAlReporte ? ' con el plazo ya vencido' : ''}, la mitad tardó más de {meses((t(d.termino_probable) - t(d.avance_al!)) / 864e5)} meses en terminar desde ese reporte.
+            </p>
+          )}
         </div>
         {d.costo_atraso != null && d.costo_atraso > 0 && (
           <div className="rounded-xl border border-alto/40 bg-alto/10 px-4 py-2.5 text-right">
@@ -106,6 +146,7 @@ export function TerminoObra({ codigo }: { codigo: string | null | undefined }) {
         <div className="barra-crece absolute inset-y-0 rounded-full bg-gradient-to-r from-senal/60 via-alto/70 to-alto/30" style={{ left: pos(d.termino_desde), right: `calc(100% - ${pos(d.termino_hasta)})` }} />
         {[
           { f: d.fin_programado, l: 'Programado', c: 'bg-marca-500', arriba: true },
+          ...(lejos(hoy, [d.fin_programado, d.termino_probable, d.termino_desde, d.termino_hasta]) ? [{ f: hoy, l: 'Hoy', c: 'bg-slate-400', arriba: false }] : []),
           { f: d.termino_probable, l: 'Probable', c: 'bg-white', arriba: true },
           { f: d.termino_desde, l: 'Desde', c: 'bg-senal', arriba: false },
           { f: d.termino_hasta, l: 'Hasta', c: 'bg-alto', arriba: false },
@@ -121,31 +162,47 @@ export function TerminoObra({ codigo }: { codigo: string | null | undefined }) {
       </div></div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg bg-white/[0.04] p-3">
-          <dt className="text-xs text-slate-500">Atraso más probable</dt>
-          <dd className="num font-display text-xl font-bold text-white">{fmtNum(d.dias_atraso_mediana)} días</dd>
-        </div>
+        {porAvance && d.faltan_dias != null ? (
+          <div className="rounded-lg bg-white/[0.04] p-3">
+            <dt className="text-xs text-slate-500">Le faltaría, desde hoy (lo más probable)</dt>
+            <dd className="num font-display text-xl font-bold text-white">{fmtNum(Math.max(0, d.faltan_dias))} días</dd>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-white/[0.04] p-3">
+            <dt className="text-xs text-slate-500">Atraso más probable</dt>
+            <dd className="num font-display text-xl font-bold text-white">{fmtNum(d.dias_atraso_mediana)} días</dd>
+          </div>
+        )}
         <div className="rounded-lg bg-white/[0.04] p-3">
           <dt className="text-xs text-slate-500">Atraso promedio esperado</dt>
           <dd className="num font-display text-xl font-bold text-white">{fmtNum(d.dias_atraso_esperados)} días</dd>
         </div>
         <div className="rounded-lg bg-white/[0.04] p-3">
-          <dt className="text-xs text-slate-500">Obras parecidas que ya terminaron</dt>
+          <dt className="text-xs text-slate-500">{porAvance ? 'Reportes de obras parecidas ya terminadas' : 'Obras parecidas que ya terminaron'}</dt>
           <dd className="num font-display text-xl font-bold text-white">{fmtNum(d.obras_base)}</dd>
         </div>
       </dl>
       <details className="mt-3 text-sm text-slate-600">
         <summary className="cursor-pointer font-semibold text-marca-700">Cómo se calcula</summary>
         <div className="mt-2 space-y-2">
-          <p>
-            Se buscan las obras ya terminadas que tenían un riesgo parecido al de esta y se mide cuánto se pasaron de su plazo. El rango va del 10 % que menos se atrasó al 10 % que
-            más se atrasó; la fecha probable es la del medio.
-          </p>
+          {porAvance ? (
+            <p>
+              Se toman los informes mensuales de avance físico que las entidades registran en el seguimiento de inversiones del MEF y se cruzan con la fecha real de término que
+              publica INFOBRAS. Así se sabe, para miles de obras ya terminadas, cuántos días les faltaban cuando reportaron un avance parecido a este, en proporción a su plazo. El
+              rango va del 10 % que terminó más rápido al 10 % que más demoró; la fecha probable es la del medio. Como esta obra siguió abierta después de su último reporte, solo
+              se comparan las que también siguieron abiertas ese tiempo.
+            </p>
+          ) : (
+            <p>
+              Se buscan las obras ya terminadas que tenían un riesgo parecido al de esta y se mide cuánto se pasaron de su plazo. El rango va del 10 % que menos se atrasó al 10 %
+              que más se atrasó; la fecha probable es la del medio.{d.condicionado ? ' Como el plazo ya venció, solo se comparan las que siguieron abiertas con el mismo atraso.' : ''}
+            </p>
+          )}
           <p>
             El costo del atraso es lo que pierde el país por tener el dinero de la obra detenido esos días, con la tasa social de descuento de {fmtPct(d.tasa_social)} anual
             ({d.fuente_tasa}). Sirve para comparar y priorizar; no es un gasto contable.
           </p>
-          <NotaValidacion v={d.validacion} />
+          {porAvance && d.validacion_avance ? <NotaAvance v={d.validacion_avance} /> : <NotaValidacion v={d.validacion} />}
         </div>
       </details>
     </section>

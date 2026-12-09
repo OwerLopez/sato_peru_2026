@@ -95,9 +95,10 @@ def release():
 
 
 def cartera():
-    from sato.exante import serving
+    from sato.exante import serving, termino_avance
 
     serving.build()
+    termino_avance.build()  # tiempo restante segun el avance fisico (MEF + INFOBRAS), validado con anios no vistos
 
 
 def cartera_experimentos():
