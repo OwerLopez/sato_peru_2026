@@ -336,3 +336,49 @@ body.modo-mapa .app-raiz :is(aside, header, footer, .interactivo, [role="dialog"
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Portada pública (/): entrada escalonada del titular, cinta en movimiento, marquesina de obras, revelado al bajar,
+   cuadrículas que se llenan, fotos con movimiento lento. Todo se desactiva con "reducir movimiento".
+   ------------------------------------------------------------------------------------------------------------------ */
+.modo-mapa .portada-hero { pointer-events: none; }
+.modo-mapa .portada-hero :is(a, button, input, select, .interactivo, .vidrio) { pointer-events: auto; }
+.seccion-portada { padding-block: 5.5rem; }
+@media (min-width: 768px) { .seccion-portada { padding-block: 7rem; } }
+
+@keyframes subir-entrada { from { opacity: 0; transform: translateY(28px); } }
+.entrada-1, .entrada-2, .entrada-3, .entrada-4, .entrada-5, .entrada-6 { animation: subir-entrada 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.entrada-2 { animation-delay: 0.12s; }
+.entrada-3 { animation-delay: 0.24s; }
+.entrada-4 { animation-delay: 0.38s; }
+.entrada-5 { animation-delay: 0.6s; }
+.entrada-6 { animation-delay: 0.8s; }
+
+@keyframes cinta-avanza { to { background-position: 56px 0; } }
+.cinta-movil { background-size: 28px 28px; animation: cinta-avanza 1.6s linear infinite; }
+
+@keyframes marquesina { to { transform: translateX(-50%); } }
+.marquesina { animation: marquesina 60s linear infinite; }
+.marquesina:hover { animation-play-state: paused; }
+
+@keyframes ken { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-1.5%, -1%); } }
+.ken-burns { animation: ken 16s ease-in-out infinite alternate; }
+.tarjeta-foto:hover .ken-burns { animation-duration: 6s; }
+.carril { scrollbar-width: thin; scrollbar-color: var(--color-linea) transparent; }
+
+/* revelado al bajar: solo se oculta si el script lo activó (clase en <html>), así nunca queda contenido invisible */
+.revelar { transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.con-revelado .revelar:not(.visto) { opacity: 0; transform: translateY(32px); }
+.con-revelado .revelar:not(.visto) .cuadricula span { background: rgba(255, 255, 255, 0.07) !important; transform: scale(0.55); }
+.burbuja { transition: opacity 0.6s ease, transform 0.6s ease; }
+.burbuja:nth-child(2) { transition-delay: 0.5s; }
+.burbuja:nth-child(3) { transition-delay: 1s; }
+.con-revelado .revelar:not(.visto) .burbuja { opacity: 0; transform: translateY(10px) scale(0.96); }
+
+@keyframes flujo-linea { to { stroke-dashoffset: -8; } }
+.flujo-linea { animation: flujo-linea 1.2s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .entrada-1, .entrada-2, .entrada-3, .entrada-4, .entrada-5, .entrada-6, .cinta-movil, .marquesina, .ken-burns, .flujo-linea { animation: none !important; }
+  .revelar, .burbuja, .cuadricula span { transition: none !important; }
+}

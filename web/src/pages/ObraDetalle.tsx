@@ -532,7 +532,7 @@ function Revision({ cuadernoId, fechaCorte }: { cuadernoId: string; fechaCorte: 
           titulo="Ingrese como analista para registrar una revisión"
           texto="La consulta es pública; registrar si una alerta fue confirmada o descartada requiere una cuenta de analista y queda en el registro de auditoría."
           accion={
-            <Link to="/login" className="btn-primario">
+            <Link to="/ingresar" className="btn-primario">
               Ingresar
             </Link>
           }

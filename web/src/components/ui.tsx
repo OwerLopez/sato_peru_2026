@@ -384,7 +384,7 @@ export class LimiteDeError extends Component<{ children: ReactNode }, { error: E
                 <RefreshCw className="size-4" aria-hidden />
                 Recargar
               </button>
-              <a className="btn" href="/">
+              <a className="btn" href={`${import.meta.env.BASE_URL}panel`}>
                 Ir al centro de control
               </a>
             </div>

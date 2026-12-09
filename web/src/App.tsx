@@ -45,7 +45,8 @@ const Comparador = lazy(() => import('./pages/Comparador'))
 const Fuentes = lazy(() => import('./pages/Fuentes'))
 const Guia = lazy(() => import('./pages/Guia'))
 const Laboratorio = lazy(() => import('./pages/Laboratorio'))
-const Login = lazy(() => import('./pages/Login'))
+const Landing = lazy(() => import('./pages/Landing'))
+const Ingresar = lazy(() => import('./pages/Ingresar'))
 const ObraDetalle = lazy(() => import('./pages/ObraDetalle'))
 const Obras = lazy(() => import('./pages/Obras'))
 const Panorama = lazy(() => import('./pages/Panorama'))
@@ -58,7 +59,7 @@ const NAV = [
   {
     grupo: 'Vigilar las obras',
     items: [
-      { to: '/', label: 'Centro de control', icono: LayoutDashboard, end: true },
+      { to: '/panel', label: 'Centro de control', icono: LayoutDashboard, end: true },
       { to: '/obras', label: 'Alertas de atraso', icono: FileText },
       { to: '/cartera', label: 'Todas las obras del país', icono: Building2 },
     ],
@@ -136,7 +137,7 @@ function Logo({ className = 'size-9' }: { className?: string }) {
 
 function Marca({ compacta, sinTexto }: { compacta?: boolean; sinTexto?: boolean }) {
   return (
-    <NavLink to="/" className="flex items-center gap-3 rounded-lg" aria-label={sinTexto ? 'SATO, ir al centro de control' : undefined}>
+    <NavLink to="/panel" className="flex items-center gap-3 rounded-lg" aria-label={sinTexto ? 'SATO, ir al centro de control' : undefined}>
       <Logo className={compacta ? 'size-8' : 'size-10'} />
       {!sinTexto && (
         <span className="leading-tight">
@@ -379,7 +380,7 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
             <span className="sr-only sm:hidden">Salir</span>
           </button>
         ) : (
-          <NavLink to="/login" className="btn-fantasma" aria-label="Ingresar (analistas)">
+          <NavLink to="/ingresar" className="btn-fantasma" aria-label="Ingresar (analistas)">
             <LogIn className="size-4" aria-hidden />
             <span className="hidden sm:inline">Ingresar</span>
           </NavLink>
@@ -490,7 +491,7 @@ function Pagina({ children }: { children: ReactNode }) {
   )
 }
 
-export default function App() {
+function Tablero() {
   const [menu, setMenu] = useState(false)
   const [compacta, setCompacta] = useState(() => {
     try {
@@ -542,7 +543,7 @@ export default function App() {
           <main id="contenido" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] w-full max-w-[1600px] flex-1 px-4 pt-6 pb-24 outline-none sm:px-6 lg:px-8 lg:pt-7">
             <Pagina>
               <Routes>
-                <Route path="/" element={<Panorama />} />
+                <Route path="/panel" element={<Panorama />} />
                 <Route path="/buscar" element={<Buscar />} />
                 <Route path="/cartera" element={<Cartera />} />
                 <Route path="/cartera/:codigo" element={<CarteraDetalle />} />
@@ -560,7 +561,6 @@ export default function App() {
                 <Route path="/sistema" element={<Sistema />} />
                 <Route path="/guia" element={<Guia />} />
                 <Route path="/suscribirse" element={<Suscribirse />} />
-                <Route path="/login" element={<Login />} />
                 <Route
                   path="*"
                   element={
@@ -569,7 +569,7 @@ export default function App() {
                         titulo="Esta página no existe"
                         texto="La dirección no existe o fue movida."
                         accion={
-                          <NavLink to="/" className="btn">
+                          <NavLink to="/panel" className="btn">
                             Ir al centro de control
                           </NavLink>
                         }
@@ -583,7 +583,21 @@ export default function App() {
           <Pie />
         </div>
       </div>
-      <Mascota />
     </div>
+  )
+}
+
+/** Portada pública → ingreso → centro de control. El asistente Amauta flota encima en todas las pantallas. */
+export default function App() {
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Suspense fallback={<CargandoPagina />}><Landing /></Suspense>} />
+        <Route path="/ingresar" element={<Suspense fallback={<CargandoPagina />}><Ingresar /></Suspense>} />
+        <Route path="/login" element={<Navigate to="/ingresar" replace />} />
+        <Route path="*" element={<Tablero />} />
+      </Routes>
+      <Mascota />
+    </>
   )
 }

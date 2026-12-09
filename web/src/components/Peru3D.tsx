@@ -1,6 +1,6 @@
 import maplibregl, { type GeoJSONSource, type Map as Mapa } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fmtNum, fmtPct, nombreObra, titulo, type Nivel } from '../api'
 import { CENTRO_DEPARTAMENTO, centroDe, claveDepartamento } from '../lib/departamentos'
@@ -81,9 +81,10 @@ function padding(fondo: boolean) {
 }
 
 /** Zoom que hace caber al país (unos 14° de ancho y 18° de alto) en el espacio libre. */
-function zoomPais(fondo: boolean, base: number) {
+type Margen = { top: number; bottom: number; left: number; right: number }
+
+function zoomPais(p: Margen, base: number) {
   const el = document.querySelector('.maplibregl-map')
-  const p = padding(fondo)
   const ancho = (el?.clientWidth ?? window.innerWidth) - p.left - p.right
   const alto = (el?.clientHeight ?? window.innerHeight) - p.top - p.bottom
   if (ancho < 80 || alto < 80) return base
@@ -99,8 +100,14 @@ export default function Peru3D({
   departamento,
   alElegirDepartamento,
   alAbrirObra,
+  hueco,
+  paseo = false,
 }: {
   fondo: boolean
+  /** Margen libre propio (p. ej. en la portada, el texto ocupa la izquierda). Por omisión, el espacio entre los paneles. */
+  hueco?: () => Margen
+  /** Giro lento y continuo de la cámara mientras nadie toca el mapa. */
+  paseo?: boolean
   puntos: ObraPunto[]
   departamentos: DatoDepartamento[]
   departamento: string | null
@@ -114,6 +121,9 @@ export default function Peru3D({
   const marcadores = useRef<maplibregl.Marker[]>([])
   const cb = useRef({ alElegirDepartamento, alAbrirObra })
   cb.current = { alElegirDepartamento, alAbrirObra }
+  const huecoRef = useRef(hueco)
+  huecoRef.current = hueco
+  const pad = useCallback(() => huecoRef.current?.() ?? padding(fondo), [fondo])
 
   // crear el mapa una sola vez
   useEffect(() => {
@@ -218,8 +228,8 @@ export default function Peru3D({
       })
       setListo(true)
       // el único movimiento orquestado de la portada: el vuelo de entrada sobre los Andes
-      if (!sinMovimiento()) m.flyTo({ ...VISTA_PAIS, zoom: zoomPais(fondo, VISTA_PAIS.zoom), padding: padding(fondo), duration: 3200, essential: false, curve: 1.2 })
-      else m.jumpTo({ ...VISTA_PAIS, zoom: zoomPais(fondo, VISTA_PAIS.zoom), padding: padding(fondo) })
+      if (!sinMovimiento()) m.flyTo({ ...VISTA_PAIS, zoom: zoomPais(pad(), VISTA_PAIS.zoom), padding: pad(), duration: 3200, essential: false, curve: 1.2 })
+      else m.jumpTo({ ...VISTA_PAIS, zoom: zoomPais(pad(), VISTA_PAIS.zoom), padding: pad() })
     })
     return () => {
       marcadores.current.forEach((x) => x.remove())
@@ -276,9 +286,9 @@ export default function Peru3D({
       if (!departamento) return
     }
     const c = centroDe(departamento)
-    const destino = c ? { center: c, zoom: 6.6, pitch: 58, bearing: -20 } : { ...VISTA_PAIS, zoom: zoomPais(fondo, VISTA_PAIS.zoom) }
-    m.flyTo({ ...destino, padding: padding(fondo), duration: sinMovimiento() ? 0 : 2200, essential: true })
-  }, [departamento, listo, fondo])
+    const destino = c ? { center: c, zoom: 6.6, pitch: 58, bearing: -20 } : { ...VISTA_PAIS, zoom: zoomPais(pad(), VISTA_PAIS.zoom) }
+    m.flyTo({ ...destino, padding: pad(), duration: sinMovimiento() ? 0 : 2200, essential: true })
+  }, [departamento, listo, fondo, pad])
 
   // al abrir o cerrar un panel lateral, el país se reacomoda en el espacio que queda libre
   useEffect(() => {
@@ -289,7 +299,7 @@ export default function Peru3D({
       window.clearTimeout(t)
       t = window.setTimeout(() => {
         const c = centroDe(departamento)
-        m.easeTo({ padding: padding(true), ...(c ? {} : { zoom: zoomPais(true, VISTA_PAIS.zoom) }), duration: sinMovimiento() ? 0 : 700 })
+        m.easeTo({ padding: pad(), ...(c ? {} : { zoom: zoomPais(pad(), VISTA_PAIS.zoom) }), duration: sinMovimiento() ? 0 : 700 })
       }, 120)
     })
     document.querySelectorAll('aside[aria-label="Resumen"], aside[aria-label="Análisis"]').forEach((a) => ro.observe(a))
@@ -297,7 +307,35 @@ export default function Peru3D({
       ro.disconnect()
       window.clearTimeout(t)
     }
-  }, [listo, fondo, departamento])
+  }, [listo, fondo, departamento, pad])
+
+  // paseo de cámara: gira despacio alrededor de los Andes hasta que la persona toca el mapa
+  useEffect(() => {
+    const m = mapa.current
+    if (!listo || !m || !paseo || sinMovimiento()) return
+    let activo = true
+    let id = 0
+    let previo = 0
+    const parar = () => (activo = false)
+    m.on('mousedown', parar)
+    m.on('touchstart', parar)
+    m.on('wheel', parar)
+    const paso = (t: number) => {
+      if (!activo) return
+      if (previo && !m.isMoving() && !document.hidden) m.setBearing(m.getBearing() + (t - previo) * 0.0016)
+      previo = t
+      id = requestAnimationFrame(paso)
+    }
+    const inicio = window.setTimeout(() => (id = requestAnimationFrame(paso)), 3600)
+    return () => {
+      activo = false
+      window.clearTimeout(inicio)
+      cancelAnimationFrame(id)
+      m.off('mousedown', parar)
+      m.off('touchstart', parar)
+      m.off('wheel', parar)
+    }
+  }, [listo, paseo])
 
   const contenido = (
     <div className={fondo ? 'fixed inset-0 z-0' : 'relative h-full w-full overflow-hidden rounded-2xl border border-white/10'} aria-hidden={fondo ? undefined : undefined}>
