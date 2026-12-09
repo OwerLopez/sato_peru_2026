@@ -52,6 +52,9 @@ def url_neon(archivo_env: Path) -> str:
     return m.group(1)
 
 
+IMAGEN_PG = "postgres:18-alpine"  # misma version mayor que Neon
+
+
 def _bin(nombre: str) -> str:
     ruta = shutil.which(nombre)
     if ruta:
@@ -73,7 +76,16 @@ def _correr(args: list[str]) -> None:
 def respaldo(neon: str) -> Path:
     destino = DATA / "respaldos" / f"neon_{dt.datetime.now():%Y%m%d_%H%M}.dump"
     destino.parent.mkdir(parents=True, exist_ok=True)
-    _correr([_bin("pg_dump"), "-Fc", "-n", "sato", "--no-owner", "--no-privileges", "-f", str(destino), neon])
+    opciones = ["-Fc", "-n", "sato", "--no-owner", "--no-privileges"]
+    try:
+        _correr([_bin("pg_dump"), *opciones, "-f", str(destino), neon])
+    except RuntimeError as e:
+        if "version" not in str(e).lower() and "versi" not in str(e).lower():
+            raise
+        # Neon corre una version mayor que el cliente local: pg_dump de esa version en Docker
+        log.warning("pg_dump local es anterior al servidor de Neon; se usa %s en Docker", IMAGEN_PG)
+        _correr(["docker", "run", "--rm", "-v", f"{destino.parent}:/respaldos", IMAGEN_PG, "pg_dump", *opciones,
+                 "-f", f"/respaldos/{destino.name}", neon])
     log.info("respaldo de Neon: %s (%.0f MB)", destino, destino.stat().st_size / 1e6)
     return destino
 

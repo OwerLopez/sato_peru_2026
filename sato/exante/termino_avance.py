@@ -33,9 +33,12 @@ import json
 import logging
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
-import pandas as pd
+
+if TYPE_CHECKING:  # la API solo usa predecir(); pandas se carga al construir o validar la tabla
+    import pandas as pd
 
 from sato.config import ARTIFACTS, STAGING
 
@@ -52,12 +55,16 @@ _AVANCE = re.compile(
 
 
 def extraer_avance(texto: pd.Series) -> pd.Series:
+    import pandas as pd
+
     v = pd.to_numeric(texto.str.extract(_AVANCE, expand=False).str.replace(",", "."), errors="coerce")
     return v.where(v.between(0, 100))
 
 
 def observaciones(mef: pd.DataFrame | None = None) -> pd.DataFrame:
     """Avance fisico mensual por CUI (ultimo registro del mes), entre 0,5 y 99,5 %."""
+    import pandas as pd
+
     if mef is None:
         mef = pd.read_parquet(STAGING / "mef_estado_situacional.parquet", columns=["cui", "descripcion", "periodo", "fecha_registro"])
     d = mef.assign(avance=extraer_avance(mef["descripcion"]))
@@ -68,6 +75,8 @@ def observaciones(mef: pd.DataFrame | None = None) -> pd.DataFrame:
 
 def panel(obs: pd.DataFrame, obras: pd.DataFrame) -> pd.DataFrame:
     """Une el avance mensual con las obras terminadas: dias que realmente faltaban desde cada mes reportado."""
+    import pandas as pd
+
     o = obras.rename(columns={"codigo_unico_de_inversion": "cui", "fecha_de_inicio_de_obra": "inicio", "plazo_de_ejecucion_en_dias": "plazo",
                               "fecha_de_finalizacion_real": "fin_real"})[["cui", "inicio", "plazo", "fin_prog", "fin_real"]]
     o = o[o["fin_real"].notna() & (o["plazo"] > 0) & o["cui"].notna()]
@@ -177,6 +186,7 @@ def build(out: Path = OUT) -> dict:
 def comparar(x: pd.DataFrame | None = None) -> pd.DataFrame:
     """Compara en la prueba la tabla por avance, el ritmo lineal, boosting por cuantiles y la tabla por decimo de riesgo."""
     import lightgbm as lgb
+    import pandas as pd
 
     from sato.api import db
     from sato.api.routes import impacto
