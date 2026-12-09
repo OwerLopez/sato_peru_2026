@@ -275,9 +275,9 @@ export function DatosAlDia({ cuaderno, cartera }: { cuaderno: string; cartera: s
   )
 }
 
-const SUGERIDAS = ['¿Cuándo se puede ampliar el plazo?', '¿Qué penalidad hay por atraso?', '¿Cuándo se resuelve un contrato?']
+const SUGERIDAS = ['¿Cuántas obras en riesgo alto hay en Cusco?', '¿Qué entidades de Lima se atrasan más?', '¿Qué penalidad hay por atraso?']
 
-/** Pregunta rápida a Amauta: abre el asistente con la pregunta ya enviada. */
+/** Pregunta rápida a Amauta: abre el asistente con la pregunta ya enviada (a los datos o a la ley, según la pregunta). */
 export function PreguntaRapida() {
   const [t, setT] = useState('')
   const nav = useNavigate()
@@ -290,7 +290,7 @@ export function PreguntaRapida() {
     <div className="space-y-2">
       <form onSubmit={enviar} className="flex gap-2">
         <label className="sr-only" htmlFor="pregunta-rapida">
-          Pregunta sobre la ley de contrataciones
+          Pregunta sobre las obras o la ley de contrataciones
         </label>
         <input id="pregunta-rapida" value={t} onChange={(e) => setT(e.target.value)} maxLength={300} placeholder="Escriba su pregunta" className="entrada h-10 min-w-0 flex-1" />
         <button type="submit" className="btn-primario size-10 shrink-0 p-0" aria-label="Preguntar a Amauta" disabled={t.trim().length < 5}>

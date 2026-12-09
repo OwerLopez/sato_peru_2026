@@ -446,7 +446,7 @@ function PanelDerecho({ d, departamento, elegir, abierto, alternar }: { d: Resum
       <Desplegable titulo="¿Acierta el sistema?" resumen="Riesgo alto frente al azar" icono={<Target className="size-4" aria-hidden />} abierto={false}>
         <Acierto />
       </Desplegable>
-      <Desplegable titulo="Preguntar a Amauta" resumen="La ley de contrataciones, explicada" icono={<MessageCircleQuestion className="size-4" aria-hidden />} abierto={false}>
+      <Desplegable titulo="Preguntar a Amauta" resumen="Por las obras o por la ley" icono={<MessageCircleQuestion className="size-4" aria-hidden />} abierto={false}>
         <PreguntaRapida />
       </Desplegable>
       <Desplegable titulo="Datos al día" resumen="De cuándo es la información" icono={<Database className="size-4" aria-hidden />} abierto={false}>
@@ -466,7 +466,7 @@ function Explorar({ d }: { d: Resumen }) {
     { a: '/cartera', t: 'Obras del país', x: 'Lo que registra la Contraloría', i: 'obras', n: fmtNum(d.cartera.activas) },
     { a: '/actores', t: 'Quién construye', x: 'Entidades y contratistas', i: 'actores' },
     { a: '/evaluar', t: 'Revisar un contrato', x: 'Antes de firmar', i: 'contrato' },
-    { a: '/asistente', t: 'Preguntar a Amauta', x: 'La ley, explicada', i: 'ley' },
+    { a: '/asistente', t: 'Preguntar a Amauta', x: 'Obras y ley, al instante', i: 'ley' },
     { a: '/laboratorio', t: '¿Acierta?', x: 'Cómo se comprobó', i: 'acierto' },
   ]
   return (

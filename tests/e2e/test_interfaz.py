@@ -28,7 +28,7 @@ def _arriba() -> bool:
 
 
 pytestmark = pytest.mark.skipif(not _arriba(), reason=f"la plataforma no responde en {URL}")
-RUTAS = ["/", "/ingresar", "/panel", "/obras", "/cartera", "/comparador", "/laboratorio", "/fuentes", "/sistema", "/guia", "/suscribirse", "/buscar?q=colegio"]
+RUTAS = ["/", "/ingresar", "/panel", "/obras", "/cartera", "/comparador", "/laboratorio", "/fuentes", "/impacto", "/evaluar", "/asistente", "/sistema", "/guia", "/suscribirse", "/buscar?q=colegio"]
 SIN_MENU = {"/", "/ingresar"}  # portada e ingreso no llevan el menú lateral
 
 
@@ -306,7 +306,34 @@ def test_pregunta_rapida_abre_el_asistente(pagina):
     _ir(pagina, "/panel")
     der = pagina.get_by_role("complementary", name="Análisis")
     der.get_by_text("Preguntar a Amauta", exact=True).click()
-    der.get_by_label("Pregunta sobre la ley de contrataciones").fill("¿Qué penalidad hay por atraso?")
+    der.get_by_label("Pregunta sobre las obras o la ley de contrataciones").fill("¿Qué penalidad hay por atraso?")
     der.get_by_role("button", name="Preguntar a Amauta").click()
     pagina.wait_for_url(re.compile(r"/asistente\?pregunta="))
     pw.expect(pagina.locator("main h1")).to_contain_text("Amauta")
+
+
+def test_pregunta_de_datos_va_al_analista(pagina):
+    _ir(pagina, "/asistente?pregunta=" + "¿Cuántas obras en riesgo alto hay en Arequipa?")
+    resp = pagina.locator("article").filter(has_text="Arequipa")
+    pw.expect(resp.first).to_contain_text("obras en ejecución", timeout=20000)
+    pw.expect(resp.first.get_by_text("Lugar:")).to_be_visible()
+
+
+def test_costo_del_atraso_lista_y_descarga(pagina):
+    _ir(pagina, "/impacto")
+    pw.expect(pagina.locator("main h1")).to_contain_text("Costo del atraso")
+    pw.expect(pagina.locator("table tbody tr").first).to_be_visible(timeout=20000)
+    pdf = pagina.get_by_role("link", name="Informe PDF")
+    assert "/informe/zona.pdf" in (pdf.get_attribute("href") or "")
+    pagina.get_by_role("button", name="Días de atraso").click()
+    pw.expect(pagina.get_by_role("button", name="Días de atraso")).to_have_attribute("aria-pressed", "true")
+
+
+def test_simulador_reacciona_al_plazo(pagina):
+    _ir(pagina, "/evaluar")
+    sim = pagina.locator("section").filter(has=pagina.get_by_role("heading", name=re.compile("Y si")))
+    cifra = sim.get_by_text(re.compile(r"^\d+\s?%$")).first
+    pw.expect(cifra).to_be_visible(timeout=20000)
+    antes = cifra.inner_text()
+    sim.get_by_role("slider").nth(1).fill("990")
+    pw.expect(cifra).not_to_have_text(antes, timeout=10000)
