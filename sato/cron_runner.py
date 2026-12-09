@@ -11,6 +11,7 @@ Politica (configurable por entorno):
   * SATO_PASO_REINTENTOS (2): reintentos inmediatos de un paso ante errores transitorios (red, base de datos), con espera
     exponencial. Un rechazo de la compuerta de integridad NO se reintenta: los datos de origen no cambiaran en minutos.
   * SATO_DIGEST_DIA_SEMANA (0 = lunes): dia del resumen semanal por correo.
+  * Tras cada sincronizacion OK se avisa a los suscriptores las obras que subieron a riesgo alto (sato.services.escalamiento).
   * SATO_ALERTAS_EMAIL: correos (separados por coma) que reciben los avisos de operacion (fallo, rechazo, deriva del modelo).
 
 Autocontrol:
@@ -136,7 +137,19 @@ def sincronizar() -> str:
                   "La plataforma sigue sirviendo los datos del corte anterior.")
     else:
         avisos_monitoreo()
+        avisos_escalamiento()
     return estado
+
+
+def avisos_escalamiento() -> None:
+    """Tras una sincronizacion exitosa, avisa a los suscriptores las obras que subieron a riesgo alto."""
+    from sato.services import escalamiento
+
+    try:
+        escalamiento.run(os.environ.get("SATO_BASE_URL", "http://localhost:8080"))
+    except Exception as e:  # noqa: BLE001 - un fallo de correo no invalida la sincronizacion ya registrada
+        log.exception("avisos de escalamiento fallidos")
+        notificar("avisos de riesgo alto fallidos", f"No se pudieron enviar los avisos de obras que subieron a riesgo alto: {e}")
 
 
 def avisos_monitoreo() -> None:

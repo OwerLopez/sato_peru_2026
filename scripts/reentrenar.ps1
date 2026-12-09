@@ -1,4 +1,4 @@
-# Recarga de datos, reentrenamiento y carga en la base, sin depender de Claude.
+﻿# Recarga de datos, reentrenamiento y carga en la base, sin depender de Claude.
 # Uso (desde la carpeta implementacion):  powershell -ExecutionPolicy Bypass -File .\scripts\reentrenar.ps1
 # Deja todo en logs\reentrenar_<fecha>.log y se detiene en el primer paso que falle.
 $ErrorActionPreference = 'Continue'  # el registro de Python sale por stderr: se decide por el codigo de salida
@@ -29,6 +29,7 @@ function Invoke-Paso($nombre, [string[]]$argumentos) {
 }
 
 Invoke-Paso 'Pipeline completo: descarga, limpieza, entrenamiento y estimaciones' @('-m', 'sato.pipeline', 'all')
-Invoke-Paso 'Carga en PostgreSQL y migraciones (incluye 006)' @('-m', 'sato.serving.load_db')
+Invoke-Paso 'Carga en PostgreSQL y migraciones (incluye 006 y 007)' @('-m', 'sato.serving.load_db')
+Invoke-Paso 'Avisos a suscriptores: obras que subieron a riesgo alto' @('-m', 'sato.services.escalamiento')
 Invoke-Paso 'Pruebas del backend' @('-m', 'pytest', 'tests', '-q', '-p', 'no:cacheprovider', '--ignore=tests/e2e')
 Write-Host "`nListo. Registro completo en $log" -ForegroundColor Green

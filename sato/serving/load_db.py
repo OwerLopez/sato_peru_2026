@@ -59,7 +59,8 @@ class CargaRechazada(RuntimeError):
 
 
 def dsn() -> str:
-    url = os.environ.get("DATABASE_URL", "postgresql://sato:sato@127.0.0.1:5432/sato")
+    # DATABASE_URL (contenedores) o SATO_DATABASE_URL (la misma que usa la API); sin ninguna, la base local de desarrollo
+    url = os.environ.get("DATABASE_URL") or os.environ.get("SATO_DATABASE_URL") or "postgresql://sato:sato@127.0.0.1:5432/sato"
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
