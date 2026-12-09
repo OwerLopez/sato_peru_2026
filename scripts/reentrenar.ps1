@@ -1,6 +1,9 @@
 ﻿# Recarga de datos, reentrenamiento y carga en la base, sin depender de Claude.
 # Uso (desde la carpeta implementacion):  powershell -ExecutionPolicy Bypass -File .\scripts\reentrenar.ps1
 # Deja todo en logs\reentrenar_<fecha>.log y se detiene en el primer paso que falle.
+# Para retomar desde un paso del pipeline sin volver a descargar:  ...reentrenar.ps1 -Pasos integration,features
+param([string[]]$Pasos = @('all'))
+$Pasos = @($Pasos | ForEach-Object { $_ -split ',' } | Where-Object { $_ })  # con -File la lista llega como un solo texto
 $ErrorActionPreference = 'Continue'  # el registro de Python sale por stderr: se decide por el codigo de salida
 $raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $raiz
@@ -28,7 +31,7 @@ function Invoke-Paso($nombre, [string[]]$argumentos) {
     if ($LASTEXITCODE -ne 0) { Write-Host "FALLO: $nombre (codigo $LASTEXITCODE). Revise $log" -ForegroundColor Red; exit $LASTEXITCODE }
 }
 
-Invoke-Paso 'Pipeline completo: descarga, limpieza, entrenamiento y estimaciones' @('-m', 'sato.pipeline', 'all')
+Invoke-Paso "Pipeline: $($Pasos -join ', ')" (@('-m', 'sato.pipeline') + $Pasos)
 Invoke-Paso 'Carga en PostgreSQL y migraciones (incluye 006 y 007)' @('-m', 'sato.serving.load_db')
 Invoke-Paso 'Avisos a suscriptores: obras que subieron a riesgo alto' @('-m', 'sato.services.escalamiento')
 Invoke-Paso 'Pruebas del backend' @('-m', 'pytest', 'tests', '-q', '-p', 'no:cacheprovider', '--ignore=tests/e2e')
