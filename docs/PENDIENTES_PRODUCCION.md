@@ -12,6 +12,8 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
 - Amauta analista: preguntas sobre las obras, respondidas con consultas fijas.
 - Caché persistente de las galerías (migración 006).
 - Veredicto por obra de INFOBRAS (`/cartera/{codigo}/veredicto` y `/cartera/{codigo}/informe.pdf`). Une el riesgo y sus razones, el término probable, el costo del atraso, las paralizaciones, las fotos repetidas (comparadas en el servidor) y la entidad y el contratista, con acciones recomendadas. Se muestra en la ficha de la obra.
+- Avisos inmediatos por correo a los suscriptores de cada zona cuando una obra sube a riesgo alto tras una recarga (migración 007; no se repiten).
+- MapLibre en su propio fragmento: la página de inicio ya no lo descarga.
 - La descarga no se detiene si una fuente retira un archivo: usa la copia local y lo deja en el registro.
 - Pruebas: pytest, vitest y e2e.
 
@@ -25,10 +27,8 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
    .\.venv\Scripts\python -m sato.pipeline all
    .\.venv\Scripts\python -m sato.serving.load_db
    ```
-2. **Avisos automáticos.** Enviar un correo a los suscriptores cuando una obra suba a riesgo alto tras cada recarga.
-3. **Rendimiento.** El fragmento del mapa pesa 1 MB, que es casi todo MapLibre; ya se carga solo en `/panel`. Falta separarlo en su propio fragmento (`build.rolldownOptions.output.codeSplitting`) para aprovechar la caché del navegador.
-4. **Fusionar y desplegar.** Abrir un PR de `audit/transformacion-integral` hacia `main`, fusionarlo y desplegar con `scripts/publicar.ps1`. En el servidor hay que aplicar la migración 006 (la aplica `load_db`).
-5. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
+2. **Fusionar y desplegar.** Abrir un PR de `audit/transformacion-integral` hacia `main`, fusionarlo y desplegar con `scripts/publicar.ps1`. En el servidor hay que aplicar la migración 006 (la aplica `load_db`).
+3. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
 
 ## Verificación local
 Desde `implementacion` y luego desde `web`:
