@@ -6,11 +6,12 @@ import {
   BookOpenCheck,
   Building2,
   ChevronDown,
+  Coins,
   Database,
   ExternalLink,
   FileText,
-  HardHat,
   Handshake,
+  HardHat,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -47,6 +48,7 @@ const Guia = lazy(() => import('./pages/Guia'))
 const Laboratorio = lazy(() => import('./pages/Laboratorio'))
 const Landing = lazy(() => import('./pages/Landing'))
 const Ingresar = lazy(() => import('./pages/Ingresar'))
+const Impacto = lazy(() => import('./pages/Impacto'))
 const ObraDetalle = lazy(() => import('./pages/ObraDetalle'))
 const Obras = lazy(() => import('./pages/Obras'))
 const Panorama = lazy(() => import('./pages/Panorama'))
@@ -62,6 +64,7 @@ const NAV = [
       { to: '/panel', label: 'Centro de control', icono: LayoutDashboard, end: true },
       { to: '/obras', label: 'Alertas de atraso', icono: FileText },
       { to: '/cartera', label: 'Todas las obras del país', icono: Building2 },
+      { to: '/impacto', label: 'Costo del atraso', icono: Coins },
     ],
   },
   {
@@ -556,6 +559,7 @@ function Tablero() {
                 <Route path="/cartera/:codigo" element={<CarteraDetalle />} />
                 <Route path="/obras" element={<Obras />} />
                 <Route path="/obras/:id" element={<ObraDetalle />} />
+                <Route path="/impacto" element={<Impacto />} />
                 <Route path="/comparador" element={<Comparador />} />
                 <Route path="/laboratorio" element={<Laboratorio />} />
                 <Route path="/modelo" element={<Navigate to="/laboratorio" replace />} />

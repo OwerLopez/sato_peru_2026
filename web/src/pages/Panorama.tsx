@@ -1,30 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowLeft,
-  ArrowRight,
-  BarChart3,
-  Building2,
-  Camera,
-  ChevronRight,
-  Database,
-  HardHat,
-  Landmark,
-  MessageCircleQuestion,
-  Target,
-  Coins,
-  Compass,
-  FileText,
-  Layers,
-  ListChecks,
-  MapPinned,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-  PieChart as IconoTorta,
-  Table2,
-  Wallet,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, Building2, Camera, ChevronRight, Coins, Compass, Database, FileDown, FileText, HardHat, Landmark, Layers, ListChecks, MapPinned, MessageCircleQuestion, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PieChart as IconoTorta, Table2, Target, Wallet } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -33,6 +8,7 @@ import { useAmbito } from '../ambito'
 import { Acierto, CarteraZona, DatosAlDia, ObraEnFoco, PreguntaRapida, QuienConstruye, TiposQueSeAtrasan } from '../components/Centro'
 import { VistaPreviaCuaderno } from '../components/Factores'
 import { Ilustracion, type NombreIlustracion } from '../components/Ilustraciones'
+import { CostoAtrasoZona, DescargarInforme } from '../components/Impacto'
 import { Cargando, CargandoPagina, Desplegable, ErrorMsg, InfoTip, NivelBadge, Panel, Seccion, Segmentado, Tendencia, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { centroDe } from '../lib/departamentos'
@@ -450,6 +426,13 @@ function PanelDerecho({ d, departamento, elegir, abierto, alternar }: { d: Resum
     <PanelLateral lado="der" titulo="Análisis" icono={<BarChart3 className="size-4" aria-hidden />} abierto={abierto} alternar={alternar}>
       <Desplegable titulo="Revisar primero" resumen="Obras con mayor probabilidad de atraso" icono={<FileText className="size-4" aria-hidden />}>
         <Prioridad departamento={departamento} total={{ cuaderno: d.cuaderno.alto, cartera: d.cartera.alto }} />
+      </Desplegable>
+      <Desplegable titulo="Costo del atraso" resumen="Dónde se pierde más dinero si se atrasan" icono={<Coins className="size-4" aria-hidden />}>
+        <CostoAtrasoZona departamento={departamento} />
+      </Desplegable>
+      <Desplegable titulo="Informe de la zona" resumen="Descárguelo en PDF o en Excel" icono={<FileDown className="size-4" aria-hidden />} abierto={false}>
+        <p className="mb-3 text-sm text-slate-600">Cifras, obras a revisar, costo del atraso, entidades y método, listo para enviar.</p>
+        <DescargarInforme departamento={departamento} compacto />
       </Desplegable>
       <Desplegable titulo={departamento ? 'Provincias con más alertas' : 'Dónde hay más alertas'} resumen={departamento ? 'Obras en riesgo alto' : 'Toque un departamento para verlo'} icono={<MapPinned className="size-4" aria-hidden />}>
         <Lugares d={d} departamento={departamento} elegir={elegir} />
