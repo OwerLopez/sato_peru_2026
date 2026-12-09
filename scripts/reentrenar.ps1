@@ -21,13 +21,14 @@ $env:SATO_DATA = 'C:\Users\User\Documentos\PROYECTO GPS\data'
 $env:SATO_LAKE_URL = 'C:/Users/User/Documentos/PROYECTO GPS/data/lake'
 $env:PYTHONIOENCODING = 'utf-8'
 New-Item -ItemType Directory -Force logs | Out-Null
-$log = "logs\reentrenar_$(Get-Date -Format yyyyMMdd_HHmm).log"
+$log = Join-Path (Get-Location) "logs\reentrenar_$(Get-Date -Format yyyyMMdd_HHmm).log"
+filter Write-Registro { $l = "$_"; [IO.File]::AppendAllText($log, $l + [Environment]::NewLine, [Text.UTF8Encoding]::new($false)); $l }  # registro en UTF-8 (Tee-Object de PowerShell 5 escribe UTF-16)
 $py = '.\.venv\Scripts\python.exe'
 
 function Invoke-Paso($nombre, [string[]]$argumentos) {
     Write-Host "`n=== $nombre ($(Get-Date -Format HH:mm)) ===" -ForegroundColor Yellow
-    "=== $nombre $(Get-Date -Format s) ===" | Add-Content $log
-    & $py @argumentos 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+    "=== $nombre $(Get-Date -Format s) ===" | Write-Registro | Out-Null
+    & $py @argumentos 2>&1 | ForEach-Object { "$_" } | Write-Registro
     if ($LASTEXITCODE -ne 0) { Write-Host "FALLO: $nombre (codigo $LASTEXITCODE). Revise $log" -ForegroundColor Red; exit $LASTEXITCODE }
 }
 

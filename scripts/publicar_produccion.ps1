@@ -20,19 +20,20 @@ $env:SATO_DATABASE_URL = "postgresql+psycopg://$($env:POSTGRES_USER):$($env:POST
 $env:SATO_DATA = 'C:\Users\User\Documentos\PROYECTO GPS\data'
 $env:PYTHONIOENCODING = 'utf-8'
 New-Item -ItemType Directory -Force logs | Out-Null
-$log = "logs\publicar_$(Get-Date -Format yyyyMMdd_HHmm).log"
+$log = Join-Path (Get-Location) "logs\publicar_$(Get-Date -Format yyyyMMdd_HHmm).log"
+filter Write-Registro { $l = "$_"; [IO.File]::AppendAllText($log, $l + [Environment]::NewLine, [Text.UTF8Encoding]::new($false)); $l }  # registro en UTF-8 (Tee-Object de PowerShell 5 escribe UTF-16)
 $py = '.\.venv\Scripts\python.exe'
 $base = 'https://sato-peru.vercel.app'
 
 function Fallo($msg) { Write-Host "FALLO: $msg. Revise $log" -ForegroundColor Red; exit 1 }
-function Paso($nombre) { Write-Host "`n=== $nombre ($(Get-Date -Format HH:mm)) ===" -ForegroundColor Yellow; "=== $nombre $(Get-Date -Format s) ===" | Add-Content $log }
+function Paso($nombre) { Write-Host "`n=== $nombre ($(Get-Date -Format HH:mm)) ===" -ForegroundColor Yellow; "=== $nombre $(Get-Date -Format s) ===" | Write-Registro | Out-Null }
 
 function Set-VercelEnv($nombre, $valor) {
     vercel env rm $nombre production --yes 2>&1 | Out-Null  # puede no existir
     # el valor va en un archivo sin salto de linea: una tuberia de PowerShell 5 le agregaria un CRLF al final
     $f = Join-Path $env:TEMP "sato_valor_$([guid]::NewGuid().ToString('N')).txt"
     [IO.File]::WriteAllText($f, $valor)
-    cmd /c "vercel env add $nombre production < `"$f`"" 2>&1 | Tee-Object -FilePath $log -Append | Out-Null
+    cmd /c "vercel env add $nombre production < `"$f`"" 2>&1 | Write-Registro | Out-Null
     $codigo = $LASTEXITCODE
     Remove-Item $f -Force -ErrorAction SilentlyContinue
     if ($codigo -ne 0) { Fallo "no se pudo configurar $nombre en Vercel" }
@@ -49,7 +50,7 @@ try {
     if ($SinLake) { $argumentos += '--sin-lake' }
     if ($SinNeon) { $argumentos += '--sin-neon' }
     Paso 'Lakehouse y base de datos de produccion'
-    $salida = & $py @argumentos 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+    $salida = & $py @argumentos 2>&1 | ForEach-Object { "$_" } | Write-Registro
     $salida | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { Fallo 'publicacion de datos (Neon queda como estaba si fallo el reemplazo)' }
 
@@ -59,7 +60,7 @@ try {
     Set-VercelEnv 'SATO_INFOBRAS_PORTAL' '0'   # el portal de INFOBRAS no responde fuera del Peru: se usa la copia mensual
 
     Paso 'Despliegue de produccion'
-    vercel deploy --prod --yes 2>&1 | Tee-Object -FilePath $log -Append | Out-Null
+    vercel deploy --prod --yes 2>&1 | Write-Registro | Out-Null
     if ($LASTEXITCODE -ne 0) { Fallo 'vercel deploy' }
 
     Paso 'Comprobacion de la API publicada'
