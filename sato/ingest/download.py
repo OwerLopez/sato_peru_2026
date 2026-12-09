@@ -93,7 +93,13 @@ def fetch(url: str, dest: Path, source: str, retries: int = 5, force: bool = Fal
             log.info("descargado %s (%s bytes)", dest.name, dest.stat().st_size)
             return dest
         except requests.RequestException as e:
-            if attempt + 1 == retries:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            definitivo = status is not None and 400 <= status < 500 and status != 429
+            if attempt + 1 == retries or definitivo:
+                if dest.exists() and dest.stat().st_size > 0:
+                    # la fuente retiro o movio el archivo: se reutiliza la copia local ya registrada
+                    log.warning("no disponible en la fuente (%s), se usa la copia local: %s", status or e, dest.name)
+                    return dest
                 raise RuntimeError(f"No se pudo descargar {url}") from e
             wait = 2 ** attempt * 5
             log.warning("error %s en %s; reintento en %ss", e, url, wait)
