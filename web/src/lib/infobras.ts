@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { ESTATICO } from '../estatico'
+import { ANCHO_ANALISIS, analizarPixeles, dhash, esFotoColor } from './recorte'
 
 /*
   Fotos de avance que cada entidad reporta a INFOBRAS (Contraloría General de la República).
@@ -39,10 +40,56 @@ export interface Recorte {
   src: string
   /** true si es una fotografía a color usable de fondo; false si es un plano, una vista aérea gris o texto. */
   esFoto: boolean
+  /** Huella perceptual dHash (16 hex) para detectar la misma foto reportada en meses distintos. */
+  hash: string | null
 }
 
 const cache = new Map<string, Promise<Recorte | null>>()
 
+// ---------------------------------------------------------------- en un Web Worker (fuera del hilo principal)
+interface RespuestaWorker {
+  id: number
+  ok: boolean
+  blob?: Blob | null
+  esFoto?: boolean
+  hash?: string | null
+}
+let worker: Worker | null | undefined
+const pendientes = new Map<number, (r: RespuestaWorker) => void>()
+let sec = 0
+
+function obtenerWorker(): Worker | null {
+  if (worker !== undefined) return worker
+  try {
+    worker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' ? new Worker(new URL('./recorte.worker.ts', import.meta.url), { type: 'module' }) : null
+  } catch {
+    worker = null
+  }
+  if (worker) {
+    worker.onmessage = (e: MessageEvent<RespuestaWorker>) => {
+      pendientes.get(e.data.id)?.(e.data)
+      pendientes.delete(e.data.id)
+    }
+    worker.onerror = () => {
+      // si el worker falla al cargar, todo lo pendiente pasa al hilo principal
+      worker?.terminate()
+      worker = null
+      for (const [id, fin] of pendientes) fin({ id, ok: false })
+      pendientes.clear()
+    }
+  }
+  return worker
+}
+
+function enWorker(w: Worker, url: string): Promise<RespuestaWorker> {
+  return new Promise((ok) => {
+    const id = ++sec
+    pendientes.set(id, ok)
+    w.postMessage({ id, url })
+  })
+}
+
+// ---------------------------------------------------------------- respaldo en el hilo principal
 function cargar(url: string) {
   return new Promise<HTMLImageElement>((ok, mal) => {
     const im = new Image()
@@ -54,103 +101,48 @@ function cargar(url: string) {
   })
 }
 
-/** Busca el bloque fotográfico más grande de la hoja (zona densa en color o en tonos medios, no papel ni texto). */
-function analizar(im: HTMLImageElement): { x: number; y: number; w: number; h: number; color: number } | null {
-  const W = 240
-  const H = Math.round((im.naturalHeight * W) / im.naturalWidth)
-  if (!H) return null
+function lienzo(w: number, h: number) {
   const cv = document.createElement('canvas')
-  cv.width = W
-  cv.height = H
-  const cx = cv.getContext('2d', { willReadFrequently: true })
+  cv.width = w
+  cv.height = h
+  return cv
+}
+
+function huella(im: CanvasImageSource, x: number, y: number, w: number, h: number) {
+  const cx = lienzo(9, 8).getContext('2d', { willReadFrequently: true })
   if (!cx) return null
+  cx.drawImage(im, x, y, w, h, 0, 0, 9, 8)
+  return dhash(cx.getImageData(0, 0, 9, 8).data)
+}
+
+async function enHiloPrincipal(url: string): Promise<Recorte | null> {
+  const im = await cargar(url)
+  const W = ANCHO_ANALISIS
+  const H = Math.round((im.naturalHeight * W) / im.naturalWidth)
+  const cx = lienzo(W, H).getContext('2d', { willReadFrequently: true })
+  if (!cx || !H) return { src: url, esFoto: false, hash: null }
   cx.drawImage(im, 0, 0, W, H)
-  const d = cx.getImageData(0, 0, W, H).data
-  const foto = new Uint8Array(W * H)
-  const sat = new Float32Array(W * H)
-  let blanco = 0
-  for (let i = 0; i < W * H; i++) {
-    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b)
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b
-    sat[i] = mx ? (mx - mn) / mx : 0
-    foto[i] = lum < 205 || sat[i] > 0.2 ? 1 : 0
-    if (lum > 235) blanco++
-  }
-  // si casi no hay papel blanco, la imagen ya es una fotografía
-  if (blanco / (W * H) < 0.06) {
-    let s = 0
-    for (let i = 0; i < W * H; i++) s += sat[i]
-    return { x: 0, y: 0, w: im.naturalWidth, h: im.naturalHeight, color: s / (W * H) }
-  }
-  // densidad en una ventana de 7 × 7 con imagen integral
-  const I = new Float32Array((W + 1) * (H + 1))
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) I[(y + 1) * (W + 1) + x + 1] = foto[y * W + x] + I[y * (W + 1) + x + 1] + I[(y + 1) * (W + 1) + x] - I[y * (W + 1) + x]
-  const densa = new Uint8Array(W * H)
-  const r = 3
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1), x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1)
-      const s = I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]
-      densa[y * W + x] = s / ((y1 - y0) * (x1 - x0)) > 0.82 ? 1 : 0
-    }
-  // componente conexa más grande
-  const visto = new Uint8Array(W * H)
-  const cola = new Int32Array(W * H)
-  let mejor: { n: number; x0: number; y0: number; x1: number; y1: number; s: number } | null = null
-  for (let i0 = 0; i0 < W * H; i0++) {
-    if (!densa[i0] || visto[i0]) continue
-    let ini = 0, fin = 0, n = 0, s = 0
-    let x0 = W, y0 = H, x1 = 0, y1 = 0
-    cola[fin++] = i0
-    visto[i0] = 1
-    while (ini < fin) {
-      const i = cola[ini++]
-      const x = i % W, y = (i / W) | 0
-      n++
-      s += sat[i]
-      if (x < x0) x0 = x
-      if (x > x1) x1 = x
-      if (y < y0) y0 = y
-      if (y > y1) y1 = y
-      for (const j of [i - 1, i + 1, i - W, i + W]) {
-        if (j < 0 || j >= W * H || visto[j] || !densa[j]) continue
-        if ((j === i - 1 && x === 0) || (j === i + 1 && x === W - 1)) continue
-        visto[j] = 1
-        cola[fin++] = j
-      }
-    }
-    if (!mejor || n > mejor.n) mejor = { n, x0, y0, x1, y1, s }
-  }
-  if (!mejor) return null
-  const bw = mejor.x1 - mejor.x0 + 1
-  const bh = mejor.y1 - mejor.y0 + 1
-  const util = mejor.n >= 0.05 * W * H && bw / bh > 0.4 && bw / bh < 2.8 && mejor.n / (bw * bh) > 0.6
-  if (!util) return null
+  const z = analizarPixeles(cx.getImageData(0, 0, W, H).data, W, H)
+  const toda = () => huella(im, 0, 0, im.naturalWidth, im.naturalHeight)
+  if (!z) return { src: url, esFoto: false, hash: toda() }
+  const esFoto = esFotoColor(z)
+  if (z.completa) return { src: url, esFoto, hash: toda() }
   const k = im.naturalWidth / W
-  return {
-    x: Math.round((mejor.x0 + 2) * k),
-    y: Math.round((mejor.y0 + 2) * k),
-    w: Math.round((bw - 3) * k),
-    h: Math.round((bh - 3) * k),
-    color: mejor.s / mejor.n,
-  }
+  const x = Math.round(z.x * k), y = Math.round(z.y * k), w = Math.round(z.w * k), h = Math.round(z.h * k)
+  const escala = Math.min(1, 1600 / w)
+  const cv = lienzo(Math.round(w * escala), Math.round(h * escala))
+  cv.getContext('2d')?.drawImage(im, x, y, w, h, 0, 0, cv.width, cv.height)
+  const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.86))
+  return { src: blob ? URL.createObjectURL(blob) : url, esFoto, hash: huella(im, x, y, w, h) }
 }
 
 async function procesar(url: string): Promise<Recorte | null> {
-  const im = await cargar(url)
-  const z = analizar(im)
-  if (!z) return { src: url, esFoto: false }
-  const esFoto = z.color > 0.12 // los escaneos en gris (planos, vistas aéreas) no sirven de fondo
-  if (z.x === 0 && z.y === 0 && z.w === im.naturalWidth) return { src: url, esFoto }
-  const escala = Math.min(1, 1600 / z.w)
-  const cv = document.createElement('canvas')
-  cv.width = Math.round(z.w * escala)
-  cv.height = Math.round(z.h * escala)
-  cv.getContext('2d')?.drawImage(im, z.x, z.y, z.w, z.h, 0, 0, cv.width, cv.height)
-  const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.86))
-  return { src: blob ? URL.createObjectURL(blob) : url, esFoto }
+  const w = obtenerWorker()
+  if (w) {
+    const r = await enWorker(w, url)
+    if (r.ok) return { src: r.blob ? URL.createObjectURL(r.blob) : url, esFoto: !!r.esFoto, hash: r.hash ?? null }
+  }
+  return enHiloPrincipal(url)
 }
 
 /** Recorta (una sola vez por imagen) el bloque fotográfico de una hoja de INFOBRAS. */
@@ -199,4 +191,19 @@ export function useFondoInfobras(codigo: string | null | undefined, maximo = 8) 
     }
   }, [q.data, codigo, maximo])
   return { datos: q.data, fondo: fondo?.codigo === codigo ? fondo : null, cargando: q.isLoading }
+}
+
+/** Recortes de varias hojas a la vez (se resuelven de a uno; el mapa crece a medida que llegan). */
+export function useRecortes(urls: string[]) {
+  const [listos, setListos] = useState<Map<string, Recorte | null>>(new Map())
+  const clave = urls.join('|')
+  useEffect(() => {
+    let vivo = true
+    for (const u of clave ? clave.split('|') : [])
+      recortar(u).then((v) => vivo && setListos((m) => (m.has(u) ? m : new Map(m).set(u, v))))
+    return () => {
+      vivo = false
+    }
+  }, [clave])
+  return listos
 }

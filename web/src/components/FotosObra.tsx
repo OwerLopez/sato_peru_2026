@@ -1,8 +1,9 @@
-import { Camera, ChevronLeft, ChevronRight, ExternalLink, ImageOff, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Copy, ExternalLink, ImageOff, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { urlFoto, type Foto } from '../lib/fotos'
-import { CREDITO_INFOBRAS, useFondoInfobras, useFotosInfobras, useRecorte, type FotoInfobras } from '../lib/infobras'
+import { CREDITO_INFOBRAS, useFondoInfobras, useFotosInfobras, useRecortes, type FotoInfobras, type Recorte } from '../lib/infobras'
+import { repetidas } from '../lib/recorte'
 
 /*
   Fotos de cada obra en su ficha:
@@ -46,8 +47,7 @@ export function FondoObra({ codigo, libres }: { codigo: string | null | undefine
   )
 }
 
-function Miniatura({ f, alAbrir }: { f: FotoInfobras; alAbrir: () => void }) {
-  const r = useRecorte(f.url)
+function Miniatura({ f, r, repiteDe, alAbrir }: { f: FotoInfobras; r: Recorte | null | undefined; repiteDe?: string; alAbrir: () => void }) {
   return (
     <button type="button" onClick={alAbrir} className="group relative aspect-[4/3] w-52 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] text-left sm:w-60" aria-label={`Ver la foto de avance de ${f.mes}`}>
       {r === undefined ? (
@@ -59,6 +59,11 @@ function Miniatura({ f, alAbrir }: { f: FotoInfobras; alAbrir: () => void }) {
       ) : (
         <img src={r.src} alt="" loading="lazy" className={`absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 ${r.esFoto ? 'object-cover' : 'bg-white object-contain'}`} />
       )}
+      {repiteDe && (
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-alto px-2 py-0.5 text-[0.7rem] font-bold text-white shadow">
+          <Copy className="size-3" aria-hidden /> Igual a {repiteDe}
+        </span>
+      )}
       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-noche/90 to-transparent px-3 pt-6 pb-2 text-xs font-semibold text-white">{f.mes}</span>
     </button>
   )
@@ -68,7 +73,10 @@ function Miniatura({ f, alAbrir }: { f: FotoInfobras; alAbrir: () => void }) {
 export function GaleriaInfobras({ codigo, libres = [] }: { codigo: string | null | undefined; libres?: Foto[] }) {
   const q = useFotosInfobras(codigo)
   const [abierta, setAbierta] = useState<number | null>(null)
-  const fotos = q.data?.fotos ?? []
+  const fotos = useMemo(() => q.data?.fotos ?? [], [q.data])
+  const recortes = useRecortes(fotos.map((f) => f.url))
+  // la misma foto reportada en meses distintos: puede indicar que no hubo avance o que se reutilizó el panel
+  const iguales = useMemo(() => repetidas(fotos.map((f) => ({ mes: f.mes, hash: recortes.get(f.url)?.hash }))), [fotos, recortes])
   if (!fotos.length && !libres.length) return null
   const actual = abierta === null ? null : fotos[abierta]
   return (
@@ -85,9 +93,20 @@ export function GaleriaInfobras({ codigo, libres = [] }: { codigo: string | null
         </span>
         <ChevronRight className="size-5 text-slate-500 transition-transform group-open:rotate-90" aria-hidden />
       </summary>
+      {iguales.size > 0 && (
+        <p role="status" className="mx-5 mb-3 flex items-start gap-2 rounded-lg border border-alto/40 bg-alto/10 px-3 py-2 text-sm text-slate-800">
+          <Copy className="mt-0.5 size-4 shrink-0 text-alto" aria-hidden />
+          <span>
+            <b className="text-white">
+              {iguales.size} {iguales.size === 1 ? 'foto se repite' : 'fotos se repiten'} en meses distintos.
+            </b>{' '}
+            Puede ser que la obra no avanzó o que se volvió a enviar la misma foto: conviene pedir fotos fechadas o visitar la obra.
+          </span>
+        </p>
+      )}
       <div className="carril flex gap-3 overflow-x-auto px-5 pb-4">
         {fotos.map((f, i) => (
-          <Miniatura key={f.url} f={f} alAbrir={() => setAbierta(i)} />
+          <Miniatura key={f.url} f={f} r={recortes.has(f.url) ? recortes.get(f.url) : undefined} repiteDe={iguales.get(i)} alAbrir={() => setAbierta(i)} />
         ))}
         {libres.map((f) => (
           <a key={f.archivo} href={f.origen} target="_blank" rel="noreferrer" className="group relative aspect-[4/3] w-52 shrink-0 overflow-hidden rounded-xl border border-white/10 sm:w-60">
