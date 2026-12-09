@@ -54,9 +54,9 @@ flowchart TD
   - Las respuestas se guardan en caché.
   - El texto de la pregunta se limita a 500 caracteres.
 
-## Quipu, la interfaz conversacional
+## Amauta, la interfaz conversacional
 
-Quipu es la mascota del sistema: una supervisora de obra con casco y cuaderno de obra (`web/src/components/Mascota.tsx`). El nombre evoca el quipu andino, un sistema de registro, como el cuaderno de obra que SATO lee asiento por asiento.
+Amauta es la mascota del sistema: una supervisora de obra con casco y cuaderno de obra (`web/src/components/Mascota.tsx`). Amauta significa "sabio" o "maestro" en quechua: quien enseña la norma a quien supervisa la obra.
 
 - Flota en todas las pantallas y abre el asistente en un panel de conversación.
 - En la ficha de una obra, la consulta incluye esa obra: su régimen legal, sus asientos y la estimación de riesgo con sus factores.

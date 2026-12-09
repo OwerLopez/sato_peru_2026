@@ -239,8 +239,8 @@ export default function EvaluarContratacion() {
   return (
     <div className="space-y-6">
       <EncabezadoPagina
-        titulo="Evaluar una contratación"
-        descripcion="Consulte el historial de ambas partes y las obras que comparten en INFOBRAS."
+        titulo="Revisar una contratación"
+        descripcion="Antes de firmar, vea cómo les fue antes a la entidad y a la contratista, y si ya trabajaron juntas."
       />
       <section className="tarjeta grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2">
         <Selector tipo="entidad" valor={entidad} onChange={(v) => fijar('entidad', v)} />

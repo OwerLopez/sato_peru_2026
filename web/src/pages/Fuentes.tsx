@@ -155,7 +155,7 @@ export default function FuentesPage() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina
-        titulo="Datos y fuentes"
+        titulo="De dónde salen los datos"
         descripcion={`Todos los datos provienen de fuentes oficiales abiertas del Estado peruano, sin datos simulados. Corte de datos: ${fmtFecha(d.corte?.fecha_corte)}.`}
         acciones={
           <button className="btn" onClick={() => setLinaje(true)}>

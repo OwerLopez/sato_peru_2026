@@ -128,12 +128,12 @@ def test_error_de_la_api_muestra_mensaje_y_reintento(pagina):
     pagina.unroute("**/api/v1/sistema/estado")
     alerta.get_by_role("button", name="Reintentar").click()
     pagina.wait_for_selector("main h1", timeout=15000)
-    assert "Estado y monitoreo" in pagina.locator("main h1").inner_text()
+    assert "Estado del sistema" in pagina.locator("main h1").inner_text()
 
 
 def test_ruta_inexistente(pagina):
     pagina.goto(URL + "/no-existe", wait_until="networkidle")
-    assert pagina.get_by_text("Página no encontrada").is_visible()
+    assert pagina.get_by_text("Esta página no existe").is_visible()
 
 
 def test_enlace_para_saltar_al_contenido(pagina):
@@ -170,10 +170,10 @@ def test_telefono_sin_desborde_horizontal(navegador, ruta):
         assert pg.evaluate("document.documentElement.scrollWidth") <= 375 + 1
         pg.get_by_role("button", name="Abrir menú").click()
         dialogo = pg.get_by_role("dialog")
-        grupo = dialogo.get_by_role("button", name=re.compile("An.lisis y transparencia"))
+        grupo = dialogo.get_by_role("button", name=re.compile("C.mo funciona"))
         if grupo.get_attribute("aria-expanded") == "false":
             grupo.click()
-        pw.expect(dialogo.get_by_role("link", name="Estado y monitoreo")).to_be_visible()
+        pw.expect(dialogo.get_by_role("link", name="Estado del sistema")).to_be_visible()
     finally:
         ctx.close()
 
@@ -183,12 +183,12 @@ def test_panorama_a_320_px_y_ambito_movil(navegador):
     ctx = navegador.new_context(viewport={"width": 320, "height": 868}, is_mobile=True, has_touch=True, locale="es-PE")
     try:
         pg = ctx.new_page()
-        _ir(pg, "/?vista=lista")
+        _ir(pg, "/")
         assert pg.evaluate("document.documentElement.scrollWidth") <= 320
-        boton = pg.get_by_role("button", name="Cambiar ámbito geográfico")
+        boton = pg.get_by_role("button", name="Cambiar la zona del país")
         boton.tap()
-        pg.get_by_role("combobox", name="Ámbito geográfico (teléfono)").select_option("AREQUIPA")
-        pw.expect(pg.locator(".territorio-contexto")).to_have_text("Arequipa")
+        pg.get_by_role("combobox", name="Zona del país que se muestra").select_option("AREQUIPA")
+        pw.expect(pg.locator("section[aria-labelledby=titulo-panorama]")).to_contain_text("Arequipa")
         assert boton.get_attribute("aria-expanded") == "false"
         assert pg.evaluate("document.documentElement.scrollWidth") <= 320
     finally:
@@ -215,24 +215,24 @@ def test_selector_contratacion_restaura_foco(pagina):
 
 
 
-def test_dashboard_territorial_sincroniza_paneles_y_ficha(navegador):
+def test_centro_de_control_paneles_desplegables(navegador):
     ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE")
     try:
         pg = ctx.new_page()
-        _ir(pg, "/?ambito=AREQUIPA&vista=lista")
-        pw.expect(pg.get_by_role("heading", name="Panorama de obras públicas")).to_be_visible()
-        filtros = pg.get_by_role("complementary", name="Filtros")
-        pw.expect(filtros.get_by_role("combobox", name="Territorio")).to_have_value("AREQUIPA")
-        lista = pg.get_by_role("region", name="Lista territorial de obras")
-        lista.locator("li button").first.click()
-        detalle = pg.get_by_role("complementary", name="Obras y detalle")
-        ficha = detalle.get_by_role("link", name="Abrir ficha y evidencia")
-        pw.expect(ficha).to_have_attribute("href", re.compile(r"^/obras/"))
-        pw.expect(detalle.get_by_role("button", name="Volver a resultados")).to_be_focused()
-        detalle.get_by_role("button", name="Plegar obras y detalle").click()
-        pw.expect(detalle.get_by_role("button", name="Abrir obras y detalle")).to_have_attribute("aria-expanded", "false")
-        filtros.get_by_role("button", name="Cartera INFOBRAS").click()
-        pw.expect(pg.locator(".territorio-periodo")).to_contain_text("Cartera INFOBRAS")
-        assert "fuente=cartera" in pg.url and "obra=" not in pg.url
+        _ir(pg, "/?ambito=AREQUIPA")
+        pw.expect(pg.get_by_role("heading", name=re.compile("podrían atrasarse"))).to_be_visible()
+        izquierdo = pg.get_by_role("complementary", name="Qué ver")
+        derecho = pg.get_by_role("complementary", name="Análisis")
+        izquierdo.get_by_role("button", name=re.compile("Contraloría")).click()
+        pw.expect(izquierdo.get_by_role("button", name=re.compile("Contraloría"))).to_have_attribute("aria-pressed", "true")
+        cerrar = derecho.get_by_role("button", name="Cerrar el panel análisis")
+        cerrar.click()
+        pw.expect(derecho.get_by_role("button", name="Abrir el panel análisis")).to_have_attribute("aria-expanded", "false")
+        derecho.get_by_role("button", name="Abrir el panel análisis").click()
+        pw.expect(derecho.get_by_role("button", name="Cerrar el panel análisis")).to_have_attribute("aria-expanded", "true")
+        detalle = pg.get_by_role("button", name=re.compile("Detalle por provincia"))
+        expandido = detalle.get_attribute("aria-expanded")
+        detalle.click()
+        assert detalle.get_attribute("aria-expanded") != expandido
     finally:
         ctx.close()

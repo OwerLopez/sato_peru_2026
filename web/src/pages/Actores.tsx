@@ -124,7 +124,7 @@ export default function Actores() {
         descripcion="Historial oficial de cada entidad que contrata obras y de cada contratista que las ejecuta: cuántas terminaron con retraso significativo frente al promedio del Perú. Sirve para preparar la supervisión y para decidir con quién contratar; no califica la honestidad de nadie."
         acciones={
           <Link to="/evaluar" className="btn-primario">
-            Evaluar una contratación
+            Revisar una contratación
           </Link>
         }
       />

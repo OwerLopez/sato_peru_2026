@@ -329,7 +329,7 @@ export default function Sistema() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina
-        titulo="Estado y monitoreo"
+        titulo="Estado del sistema"
         descripcion="Salud de la plataforma calculada en cada consulta: disponibilidad, frescura de los datos, resultado de cada actualización y comportamiento del modelo con datos nuevos."
       />
       <Semaforo e={s} />

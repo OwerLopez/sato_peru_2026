@@ -54,7 +54,7 @@ export default function Cartera() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina
-        titulo="Cartera nacional de obras"
+        titulo="Todas las obras del país"
         descripcion={
           <>
             Consulte obras registradas en INFOBRAS <InfoTip termino="cartera" className="align-[-2px]" /> y su probabilidad estimada de terminar con retraso significativo <InfoTip termino="retraso_significativo" className="align-[-2px]" />.

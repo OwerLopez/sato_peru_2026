@@ -72,7 +72,7 @@ const NAV = [
   },
   {
     grupo: 'Consultar la ley',
-    items: [{ to: '/asistente', label: 'Preguntar a Quipu', icono: BookOpenCheck }],
+    items: [{ to: '/asistente', label: 'Preguntar a Amauta', icono: BookOpenCheck }],
   },
   {
     grupo: 'Cómo funciona',
@@ -96,6 +96,7 @@ function EnlaceNav({ n, alNavegar, compacta }: { n: ItemNav; alNavegar?: () => v
     <NavLink
       to={n.to}
       end={n.end}
+      viewTransition
       onClick={alNavegar}
       aria-label={compacta ? n.label : undefined}
       className={({ isActive }) =>
@@ -508,7 +509,7 @@ export default function App() {
       return !c
     })
   return (
-    <div className="min-h-screen">
+    <div className="app-raiz min-h-screen">
       <a
         href="#contenido"
         style={{ zIndex: 'var(--z-salto)' }}

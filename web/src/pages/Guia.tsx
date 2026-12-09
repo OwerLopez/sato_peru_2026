@@ -6,7 +6,7 @@ import { GLOSARIO } from '../glosario'
 
 const PASOS = [
   { t: 'Elija su ámbito', d: 'Con el selector «Ámbito» de la barra superior vea todo el Perú o un departamento. Todas las pantallas se filtran automáticamente.' },
-  { t: 'Revise el panorama', d: 'La portada resume cuántas obras en ejecución tienen riesgo alto y cuáles requieren atención primero. Seleccione una obra para ver por qué.' },
+  { t: 'Revise el centro de control', d: 'La portada resume cuántas obras en ejecución tienen riesgo alto y cuáles requieren atención primero. Seleccione una obra para ver por qué.' },
   { t: 'Abra la ficha de la obra', d: 'Verá el nivel de riesgo, su confiabilidad, los factores que lo elevan en lenguaje claro y la evidencia oficial que los respalda (asientos, gasto, seguimiento).' },
   { t: 'Descargue el informe', d: 'El botón «Informe técnico PDF» genera un documento con los datos de la obra, el riesgo, los factores, la evidencia y el marco normativo.' },
   { t: 'Registre su revisión', d: 'Si ingresa como analista puede marcar cada alerta como confirmada, descartada o en seguimiento; queda en el registro de auditoría.' },
@@ -59,7 +59,7 @@ export default function Guia() {
             <li>
               <b className="text-slate-900">Puede:</b> ordenar las obras por su probabilidad de atraso, con desempeño medido en periodos posteriores al entrenamiento (ver{' '}
               <Link to="/laboratorio" className="enlace">
-                Validación del modelo
+                Qué tan bien acierta el sistema
               </Link>
               ).
             </li>
@@ -69,7 +69,7 @@ export default function Guia() {
             <li>
               <b className="text-slate-900">Depende de:</b> lo que las entidades registran en las fuentes oficiales. Las limitaciones conocidas están en{' '}
               <Link to="/fuentes" className="enlace">
-                Datos y fuentes
+                De dónde salen los datos
               </Link>
               .
             </li>

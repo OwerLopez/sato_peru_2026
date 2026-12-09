@@ -80,7 +80,7 @@ export default function CarteraDetalle() {
         </p>
       )}
       <div>
-        <Migas items={[{ a: '/cartera', l: 'Cartera nacional' }, { l: 'Ficha de la obra' }]} />
+        <Migas items={[{ a: '/cartera', l: 'Todas las obras del país' }, { l: 'Ficha de la obra' }]} />
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-tinta sm:text-2xl" title={o.nombre}>
             {nombreObra(o.nombre)}

@@ -64,7 +64,7 @@ export default function Buscar() {
             </div>
           )}
         </Seccion>
-        <Seccion titulo="Cartera nacional INFOBRAS" subtitulo={c.data ? `${fmtNum(c.data.total)} coincidencias` : undefined} sinRelleno>
+        <Seccion titulo="Obras registradas por la Contraloría (INFOBRAS)" subtitulo={c.data ? `${fmtNum(c.data.total)} coincidencias` : undefined} sinRelleno>
           {c.isLoading ? (
             <div className="p-4">
               <Cargando />

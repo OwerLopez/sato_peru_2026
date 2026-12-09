@@ -95,7 +95,7 @@ export default function ObraDetalle() {
   return (
     <div className="space-y-5">
       <div>
-        <Migas items={[{ a: '/obras', l: 'Alertas del cuaderno' }, { l: 'Ficha de la obra' }]} />
+        <Migas items={[{ a: '/obras', l: 'Alertas de atraso' }, { l: 'Ficha de la obra' }]} />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-4xl">
             <h1 className={`font-display text-xl leading-snug font-semibold text-tinta sm:text-2xl ${nombreCompleto ? '' : 'line-clamp-3'}`}>

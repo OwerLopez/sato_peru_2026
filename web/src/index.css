@@ -272,14 +272,67 @@ button, [role="button"], a[href], select, summary, label[for] { cursor: pointer;
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #4b5a6d; }
 }
 
-/* Quipu, la mascota del asistente */
-@keyframes quipu-parpadeo {
+/* Amauta, la mascota del asistente */
+@keyframes amauta-parpadeo {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.1); }
 }
-@keyframes quipu-subir {
+@keyframes amauta-subir {
   from { opacity: 0; transform: translateY(16px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-.quipu-ojos { transform-box: fill-box; transform-origin: center; animation: quipu-parpadeo 4.5s infinite; }
-.quipu-panel { animation: quipu-subir 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.amauta-ojos { transform-box: fill-box; transform-origin: center; animation: amauta-parpadeo 4.5s infinite; }
+.amauta-panel { animation: amauta-subir 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Portada con el Perú 3D de fondo: el mapa queda detrás de toda la aplicación; solo los paneles reciben clics y el
+   resto deja pasar el puntero hacia el mapa.
+--------------------------------------------------------------------------------------------------------------- */
+.app-raiz { position: relative; z-index: 1; }
+body.modo-mapa { background-image: none; }
+body.modo-mapa .app-raiz { pointer-events: none; }
+body.modo-mapa .app-raiz :is(aside, header, footer, .interactivo, [role="dialog"]) { pointer-events: auto; }
+.velo-mapa { opacity: var(--velo, 0); transition: opacity 120ms linear; }
+
+.maplibregl-ctrl-group { background: rgba(15, 36, 56, 0.85) !important; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px !important; backdrop-filter: blur(10px); }
+.maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
+.maplibregl-ctrl-group button + button { border-top-color: rgba(255, 255, 255, 0.1) !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
+.maplibregl-ctrl-attrib { background: rgba(6, 17, 29, 0.7) !important; color: #9aacbe !important; }
+.maplibregl-ctrl-attrib a { color: #8cc8f2 !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
+.maplibregl-ctrl-bottom-right { margin-bottom: 8px; margin-right: 8px; }
+.popup-obra .maplibregl-popup-content { background: #0f2438; color: #eef3f7; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55); }
+.popup-obra .maplibregl-popup-content div { color: #b3c2d0; margin-top: 3px; }
+.popup-obra .maplibregl-popup-content .popup-accion { color: #f5b700; font-weight: 600; }
+.popup-obra .maplibregl-popup-tip { border-top-color: #0f2438 !important; border-bottom-color: #0f2438 !important; }
+
+/* etiqueta clicable de cada departamento sobre el mapa */
+.marca-depto { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; background: rgba(6, 17, 29, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); color: #eef3f7; font: 600 12px/1.2 var(--font-sans); white-space: nowrap; backdrop-filter: blur(6px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); transition: transform 150ms, border-color 150ms; }
+.marca-depto:hover { transform: translateY(-2px); border-color: var(--color-senal); }
+.marca-depto-num { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--color-alto); color: #fff; font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+
+/* tarjetas ilustradas que llevan a cada sección */
+.tarjeta-explorar { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms, background-color 200ms; }
+.tarjeta-explorar:hover { transform: translateY(-4px); border-color: rgba(245, 183, 0, 0.55); background-color: rgba(21, 47, 72, 0.9); }
+.tarjeta-explorar:hover .ilustracion { transform: scale(1.05); }
+.ilustracion { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* animaciones de las ilustraciones (se detienen si el usuario pide menos movimiento) */
+@keyframes grua { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@keyframes baliza { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes flujo { to { stroke-dashoffset: -24; } }
+.anim-grua { transform-box: fill-box; transform-origin: 0% 0%; animation: grua 5s ease-in-out infinite; }
+.anim-baliza { animation: baliza 1.6s ease-in-out infinite; }
+.anim-flotar { animation: flotar 3.5s ease-in-out infinite; }
+.anim-flujo { stroke-dasharray: 4 4; animation: flujo 1.2s linear infinite; }
+
+/* transición entre pantallas (API de transiciones de vista del navegador) */
+::view-transition-old(root) { animation: 180ms ease-in both salir-vista; }
+::view-transition-new(root) { animation: 280ms cubic-bezier(0.22, 1, 0.36, 1) both entrar-vista; }
+@keyframes salir-vista { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes entrar-vista { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

@@ -35,10 +35,10 @@ export default function Obras() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina
-        titulo="Alertas del cuaderno de obra digital"
+        titulo="Alertas de atraso"
         descripcion={
           <>
-            Consulte la probabilidad estimada de atraso formal <InfoTip termino="atraso_formal" className="align-[-2px]" /> y abra la ficha de la obra para revisar su evidencia.
+            Obras con cuaderno de obra digital que podrían registrar un atraso formal <InfoTip termino="atraso_formal" className="align-[-2px]" /> en los próximos 60 días. Abra una obra para ver por qué.
           </>
         }
         acciones={
@@ -53,12 +53,12 @@ export default function Obras() {
           />
         }
       />
-      {r.data && (
-        <aside aria-label="Vigencia del último corte" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-marca-600 bg-panel px-4 py-3">
+      {r.data?.fecha_corte && (
+        <aside aria-label="Vigencia del último corte" className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-linea border-l-4 border-l-senal bg-panel/85 px-4 py-3">
           <div className="flex items-start gap-3">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-marca-700" aria-hidden />
             <div>
-              <p className="font-semibold text-tinta">{ventana ? (ventana.vigente ? 'Ventana de alerta abierta' : 'Consulta histórica') : 'Vigencia por confirmar'}</p>
+              <p className="font-semibold text-tinta">{ventana ? (ventana.vigente ? 'Alertas vigentes' : 'Consulta histórica') : 'Vigencia por confirmar'}</p>
               <p className="mt-0.5 text-sm text-slate-700">
                 Corte {fmtFecha(r.data.fecha_corte)}{ventana && <> · Ventana hasta el {fmtFecha(ventana.hasta)}</>}.
               </p>

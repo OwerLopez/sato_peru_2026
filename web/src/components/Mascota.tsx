@@ -8,8 +8,8 @@ import { textoPrivacidad, useEstadoAsistente } from '../lib/asistente'
 import { ConCitas, Fuente, type RespuestaAsistente } from './Asistente'
 
 /*
-  Quipu, la mascota de SATO: una supervisora de obra con casco y su cuaderno de obra. El nombre viene del quipu, el sistema de
-  registro con cuerdas anudadas de los Andes, como el cuaderno de obra digital que SATO lee asiento por asiento.
+  Amauta, la mascota de SATO: una supervisora de obra con casco y su cuaderno de obra. Amauta significa "sabio" o "maestro"
+  en quechua: quien enseña la norma.
   Flota abajo a la derecha en todas las pantallas y abre el asistente normativo. En la ficha de una obra, la consulta incluye
   esa obra: el asistente responde con sus asientos, su estimación de riesgo y la normativa de su régimen.
 */
@@ -23,7 +23,7 @@ const SUGERENCIAS_GENERALES = [
 ]
 const SUGERENCIAS_OBRA = ['¿Por qué esta obra tiene este nivel de riesgo?', '¿Qué reportan los asientos recientes del cuaderno?', '¿Qué debe hacer la entidad si la obra se atrasa?']
 
-export function QuipuSvg({ className = '', parpadeo = true }: { className?: string; parpadeo?: boolean }) {
+export function AmautaSvg({ className = '', parpadeo = true }: { className?: string; parpadeo?: boolean }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden focusable="false">
       {/* cuerpo y chaleco reflectivo */}
@@ -32,7 +32,7 @@ export function QuipuSvg({ className = '', parpadeo = true }: { className?: stri
       <path d="M17 52h30" stroke="#fef3c7" strokeWidth="2.5" />
       {/* cara */}
       <circle cx="32" cy="30" r="14" fill="#c98a5e" />
-      <g className={parpadeo ? 'quipu-ojos' : undefined}>
+      <g className={parpadeo ? 'amauta-ojos' : undefined}>
         <ellipse cx="26.5" cy="30" rx="2" ry="2.4" fill="#0a1c30" />
         <ellipse cx="37.5" cy="30" rx="2" ry="2.4" fill="#0a1c30" />
       </g>
@@ -43,7 +43,7 @@ export function QuipuSvg({ className = '', parpadeo = true }: { className?: stri
       <path d="M16 25c0-10 7-16 16-16s16 6 16 16z" fill="#f5b700" />
       <path d="M32 9v16" stroke="#f59e0b" strokeWidth="3" />
       <path d="M12 25.5h40" stroke="#d97706" strokeWidth="3.4" strokeLinecap="round" />
-      {/* cuaderno de obra con cuerdas de quipu */}
+      {/* cuaderno de obra */}
       <g transform="rotate(-8 50 50)">
         <rect x="42" y="42" width="15" height="18" rx="2" fill="#fff" stroke="#0f2a44" strokeWidth="2" />
         <path d="M45 47h9M45 51h9M45 55h6" stroke="#135c98" strokeWidth="1.6" strokeLinecap="round" />
@@ -159,22 +159,22 @@ export function Mascota() {
   const sugerencias = contexto ? SUGERENCIAS_OBRA : SUGERENCIAS_GENERALES
 
   return (
-    <div className="no-imprimir fixed right-3 bottom-3 sm:right-6 sm:bottom-6" style={{ zIndex: 'var(--z-capa)' }}>
+    <div className="interactivo no-imprimir fixed right-3 bottom-3 sm:right-6 sm:bottom-6" style={{ zIndex: 'var(--z-capa)' }}>
       {abierto && (
         <section
           id={idPanel}
           role="dialog"
           aria-modal="false"
-          aria-label="Quipu, asistente normativo de SATO"
+          aria-label="Amauta, asistente normativo de SATO"
           onKeyDown={(e) => e.key === 'Escape' && cerrar()}
-          className="quipu-panel fixed inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-linea bg-panel shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:bottom-20 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[410px] sm:rounded-2xl"
+          className="amauta-panel fixed inset-x-0 bottom-0 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-linea bg-panel shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:bottom-20 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[410px] sm:rounded-2xl"
         >
           <header className="flex items-center gap-3 border-b-4 border-senal bg-noche px-4 py-3 text-white">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-tinta-claro ring-2 ring-senal/70">
-              <QuipuSvg className="size-10" />
+              <AmautaSvg className="size-10" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="font-display text-lg leading-tight font-semibold">Quipu</div>
+              <div className="font-display text-lg leading-tight font-semibold">Amauta</div>
               <div className="truncate text-xs text-marca-800">Responde con la ley y cita el artículo</div>
             </div>
             {turnos.length > 0 && (
@@ -198,7 +198,7 @@ export function Mascota() {
             {turnos.length === 0 && (
               <div className="space-y-3">
                 <div className="rounded-2xl rounded-tl-sm bg-panel p-3.5 text-[0.95rem] leading-relaxed text-slate-800 shadow-sm ring-1 ring-slate-200">
-                  ¡Hola! Soy <strong>Quipu</strong>. Respondo dudas sobre la ejecución y el control de obras públicas con la Ley 32069, su reglamento y el de la Ley 30225
+                  ¡Hola! Soy <strong>Amauta</strong>. Respondo dudas sobre la ejecución y el control de obras públicas con la Ley 32069, su reglamento y el de la Ley 30225
                   {contexto ? ', y con los asientos y la estimación de riesgo de esta obra' : ''}. Si no encuentro evidencia, te lo digo.
                 </div>
                 {disponible === false ? (
@@ -218,7 +218,7 @@ export function Mascota() {
               <div key={t.id} className="space-y-2">
                 <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-marca-300 px-3.5 py-2.5 text-[0.95rem] text-white">{t.pregunta}</div>
                 <div className="flex items-start gap-2">
-                  <QuipuSvg className="mt-1 size-7 shrink-0" parpadeo={false} />
+                  <AmautaSvg className="mt-1 size-7 shrink-0" parpadeo={false} />
                   <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-panel p-3.5 text-[0.95rem] shadow-sm ring-1 ring-slate-200">
                     {t.respuesta ? (
                       <RespuestaCompacta r={t.respuesta} prefijo={`q${t.id}`} />
@@ -270,12 +270,12 @@ export function Mascota() {
         onClick={() => setAbierto((v) => !v)}
         aria-expanded={abierto}
         aria-controls={abierto ? idPanel : undefined}
-        aria-label={abierto ? 'Cerrar a Quipu, el asistente normativo' : 'Abrir a Quipu, el asistente normativo'}
-        className={`quipu-boton group relative grid place-items-center rounded-full bg-noche shadow-[0_10px_30px_-8px_rgba(11,31,51,0.6)] ring-[3px] ring-panel transition-[width,height,transform] duration-200 hover:scale-105 focus-visible:scale-105 ${
+        aria-label={abierto ? 'Cerrar a Amauta, el asistente normativo' : 'Abrir a Amauta, el asistente normativo'}
+        className={`amauta-boton group relative grid place-items-center rounded-full bg-noche shadow-[0_10px_30px_-8px_rgba(11,31,51,0.6)] ring-[3px] ring-panel transition-[width,height,transform] duration-200 hover:scale-105 focus-visible:scale-105 ${
           compacto ? 'size-11 sm:size-12' : 'size-13 sm:size-16'
         }`}
       >
-        <QuipuSvg className={`translate-y-0.5 transition-[width,height] duration-200 ${compacto ? 'size-9 sm:size-10' : 'size-11 sm:size-14'}`} />
+        <AmautaSvg className={`translate-y-0.5 transition-[width,height] duration-200 ${compacto ? 'size-9 sm:size-10' : 'size-11 sm:size-14'}`} />
       </button>
     </div>
   )

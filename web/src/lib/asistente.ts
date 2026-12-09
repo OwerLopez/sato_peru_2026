@@ -1,4 +1,4 @@
-// Utilidades del asistente compartidas por la página, la ficha de obra y la mascota Quipu
+// Utilidades del asistente compartidas por la página, la ficha de obra y la mascota Amauta
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 

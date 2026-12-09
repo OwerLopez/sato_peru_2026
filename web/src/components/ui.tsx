@@ -261,6 +261,7 @@ export function EncabezadoPagina({ titulo, descripcion, acciones, antes }: { tit
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1 basis-96">
         {antes}
+        <div className="cinta mb-3 h-1.5 w-14 rounded-full" aria-hidden />
         <h1 className="titulo-pagina">{titulo}</h1>
         {descripcion && <p className="subtitulo-pagina">{descripcion}</p>}
       </div>
@@ -377,14 +378,14 @@ export class LimiteDeError extends Component<{ children: ReactNode }, { error: E
           <AlertTriangle className="mt-0.5 size-6 shrink-0 text-alto" aria-hidden />
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Esta pantalla no se pudo mostrar</h2>
-            <p className="mt-1 text-sm text-slate-600">Ocurrió un error inesperado en el navegador. Los datos no se modificaron. Recargue la página o vuelva al panorama.</p>
+            <p className="mt-1 text-sm text-slate-600">Ocurrió un error inesperado en el navegador. Los datos no se modificaron. Recargue la página o vuelva al centro de control.</p>
             <div className="mt-4 flex gap-2">
               <button className="btn-primario" onClick={() => window.location.reload()}>
                 <RefreshCw className="size-4" aria-hidden />
                 Recargar
               </button>
               <a className="btn" href="/">
-                Ir al panorama
+                Ir al centro de control
               </a>
             </div>
           </div>

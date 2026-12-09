@@ -384,7 +384,7 @@ export default function Laboratorio() {
   return (
     <div className="space-y-5">
       <EncabezadoPagina
-        titulo="Validación del modelo"
+        titulo="¿Qué tan bien acierta el sistema?"
         descripcion="Evidencia de que las predicciones funcionan: el modelo se entrenó con el pasado y se evaluó en meses posteriores que no conoció, comparando lo estimado con lo que realmente ocurrió."
       />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
