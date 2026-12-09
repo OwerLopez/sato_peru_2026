@@ -1,3 +1,4 @@
+import { Ilustracion, type NombreIlustracion } from './Ilustraciones'
 import { AlertTriangle, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Info, RefreshCw, SearchX, TriangleAlert, X } from 'lucide-react'
 import { Dialog, Tooltip } from 'radix-ui'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
@@ -34,7 +35,7 @@ export function EscalaRiesgo({ percentil, nivel }: { percentil: number | null | 
   return (
     <div>
       <div className="flex items-baseline gap-1.5">
-        <span className="num font-display text-3xl font-semibold text-slate-900">{d}</span>
+        <span className="num font-display text-3xl font-semibold text-tinta">{d}</span>
         <span className="text-sm text-slate-600">de 10</span>
         <InfoTip termino="escala" />
       </div>
@@ -66,11 +67,11 @@ export function InfoTip({ termino, texto, className = '' }: { termino?: Termino;
           sideOffset={6}
           collisionPadding={12}
           style={{ zIndex: 'var(--z-ayuda)' }}
-          className="max-w-80 animate-aparecer rounded-lg bg-slate-900 px-3.5 py-2.5 text-sm leading-relaxed text-slate-100 shadow-lg"
+          className="max-w-80 animate-aparecer rounded-lg border border-white/10 bg-noche px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.8)]"
         >
           {g && <div className="mb-0.5 font-semibold text-white">{g.termino}</div>}
           {texto ?? g?.definicion}
-          <Tooltip.Arrow className="fill-slate-900" />
+          <Tooltip.Arrow className="fill-noche" />
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>
@@ -114,23 +115,25 @@ export function Kpi({
   icono?: ReactNode
   tendencia?: ReactNode
 }) {
+  const alto = tono === 'alto'
   return (
-    <div className={`tarjeta relative flex h-full flex-col overflow-hidden p-4 sm:p-5 ${tono === 'alto' ? 'border-t-[3px] border-t-alto' : ''}`}>
-      <div className="flex items-start gap-2 text-sm font-semibold text-slate-700">
-        {icono && <span className={`mt-0.5 ${tono === 'alto' ? 'text-alto' : 'text-marca-600'}`}>{icono}</span>}
-        <span className="min-w-0 flex-1">{titulo}</span>
-        {ayuda && <InfoTip termino={ayuda} className="mt-0.5" />}
+    <div className={`tarjeta relative flex h-full flex-col overflow-hidden p-4 sm:p-5 ${alto ? 'border-alto/40' : ''}`}>
+      {alto && <div className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-alto/15 blur-2xl" aria-hidden />}
+      <div className="relative flex items-start gap-2.5 text-sm font-semibold text-slate-700">
+        {icono && (
+          <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${alto ? 'bg-alto-suave text-alto' : 'bg-marca-50 text-marca-700'}`}>{icono}</span>
+        )}
+        <span className="min-w-0 flex-1 pt-1 leading-snug">{titulo}</span>
+        {ayuda && <InfoTip termino={ayuda} className="mt-1.5" />}
       </div>
-      <div className="mt-2 flex items-end justify-between gap-3">
+      <div className="relative mt-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <span className={`num font-display text-[1.75rem] leading-none font-semibold tracking-tight whitespace-nowrap sm:text-[2rem] ${tono === 'alto' ? 'text-alto' : 'text-slate-900'}`}>
-            {valor}
-          </span>
+          <span className={`num font-display text-[2.1rem] leading-none font-semibold whitespace-nowrap sm:text-[2.5rem] ${alto ? 'text-alto' : 'text-tinta'}`}>{valor}</span>
           {unidad && <span className="mt-1 block text-sm font-medium text-slate-600">{unidad}</span>}
         </div>
         {tendencia}
       </div>
-      {detalle && <div className="mt-3 border-t border-slate-100 pt-2.5 text-sm leading-snug text-slate-600">{detalle}</div>}
+      {detalle && <div className="relative mt-3 border-t border-white/[0.07] pt-2.5 text-sm leading-snug text-slate-600">{detalle}</div>}
     </div>
   )
 }
@@ -190,7 +193,7 @@ export function Vacio({ titulo, texto, accion }: { titulo: string; texto?: React
       <div className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
         <SearchX className="size-6" aria-hidden />
       </div>
-      <div className="mt-3 font-display text-base font-semibold text-slate-900">{titulo}</div>
+      <div className="mt-3 font-display text-lg font-semibold text-tinta">{titulo}</div>
       {texto && <div className="mt-1 max-w-md text-sm text-slate-600">{texto}</div>}
       {accion && <div className="mt-4">{accion}</div>}
     </div>
@@ -220,7 +223,7 @@ export function Seccion({
     <section className={`tarjeta ${className}`}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 className="flex items-center gap-1.5 text-lg leading-snug font-semibold text-slate-900">
+          <h2 className="flex items-center gap-1.5 text-xl leading-snug font-semibold text-tinta">
             {titulo}
             {ayuda && <InfoTip termino={ayuda} />}
           </h2>
@@ -254,15 +257,49 @@ export function Migas({ items }: { items: { a?: string; l: string }[] }) {
   )
 }
 
-export function EncabezadoPagina({ titulo, descripcion, acciones, antes }: { titulo: ReactNode; descripcion?: ReactNode; acciones?: ReactNode; antes?: ReactNode }) {
+/**
+ * Encabezado de cada pantalla en forma de cartel de obra: título corto, una línea que dice para qué sirve,
+ * una ilustración animada que se reconoce de lejos y, si se dan, dos o tres cifras clave.
+ */
+export function EncabezadoPagina({
+  titulo,
+  descripcion,
+  acciones,
+  antes,
+  ilustracion,
+  cifras,
+}: {
+  titulo: ReactNode
+  descripcion?: ReactNode
+  acciones?: ReactNode
+  antes?: ReactNode
+  ilustracion?: NombreIlustracion
+  cifras?: { v: ReactNode; l: string; tono?: 'alto' | 'senal' }[]
+}) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 flex-1 basis-96">
-        {antes}
-        <h1 className="titulo-pagina">{titulo}</h1>
-        {descripcion && <p className="subtitulo-pagina">{descripcion}</p>}
-      </div>
-      {acciones && <div className="no-imprimir flex flex-wrap items-center gap-2">{acciones}</div>}
+    <div>
+      {antes}
+      <header className="cartel encabezado-cartel rounded-3xl">
+        <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="relative flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-6 sm:px-7">
+          <div className="min-w-0 flex-1 basis-80">
+            <h1 className="titulo-pagina">{titulo}</h1>
+            {descripcion && <p className="subtitulo-pagina">{descripcion}</p>}
+            {cifras && cifras.length > 0 && (
+              <dl className="mt-4 flex flex-wrap gap-2.5">
+                {cifras.map((c) => (
+                  <div key={c.l} className="rounded-xl border border-white/10 bg-noche/50 px-3.5 py-2">
+                    <dd className={`num font-display text-2xl leading-none font-bold ${c.tono === 'alto' ? 'text-alto' : c.tono === 'senal' ? 'text-senal' : 'text-white'}`}>{c.v}</dd>
+                    <dt className="mt-1 text-xs text-slate-600">{c.l}</dt>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {acciones && <div className="no-imprimir mt-4 flex flex-wrap items-center gap-2">{acciones}</div>}
+          </div>
+          {ilustracion && <Ilustracion nombre={ilustracion} className="hidden h-36 w-48 shrink-0 sm:block" />}
+        </div>
+      </header>
     </div>
   )
 }
@@ -288,7 +325,7 @@ export function Paginacion({ pagina, total, tamanio, onChange }: { pagina: numbe
               onClick={() => onChange(n)}
               aria-current={n === pagina ? 'page' : undefined}
               aria-label={`Página ${n}`}
-              className={`num h-9 min-w-9 rounded-md px-2 text-sm font-semibold transition-colors ${n === pagina ? 'bg-marca-700 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+              className={`num h-9 min-w-9 rounded-md px-2 text-sm font-semibold transition-colors ${n === pagina ? 'bg-senal text-noche' : 'text-slate-700 hover:bg-slate-100'}`}
             >
               {fmtNum(n)}
             </button>
@@ -306,11 +343,12 @@ export function Panel({ abierto, onClose, titulo, subtitulo, children, ancho = '
   return (
     <Dialog.Root open={abierto} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 animate-aparecer bg-slate-900/35" />
-        <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className={`fixed inset-y-0 right-0 flex w-full ${ancho} animate-deslizar flex-col bg-white shadow-2xl focus:outline-none`}>
-          <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <Dialog.Overlay style={{ zIndex: 'var(--z-capa)' }} className="fixed inset-0 animate-aparecer bg-noche/65 backdrop-blur-[2px]" />
+        <Dialog.Content style={{ zIndex: 'var(--z-dialogo)' }} className={`fixed inset-y-0 right-0 flex w-full ${ancho} animate-deslizar flex-col border-l border-white/10 bg-panel shadow-[-24px_0_60px_-20px_rgba(0,0,0,0.8)] focus:outline-none`}>
+          <div className="cinta h-1.5 shrink-0" aria-hidden />
+          <div className="flex items-start justify-between gap-3 border-b border-linea px-5 py-4">
             <div className="min-w-0">
-              <Dialog.Title className="font-display text-lg font-semibold text-slate-900">{titulo}</Dialog.Title>
+              <Dialog.Title className="font-display text-xl font-semibold text-tinta">{titulo}</Dialog.Title>
               {subtitulo ? <Dialog.Description className="mt-0.5 text-sm text-slate-600">{subtitulo}</Dialog.Description> : <Dialog.Description className="sr-only">Panel de detalle</Dialog.Description>}
             </div>
             <Dialog.Close className="btn-fantasma -mt-1 -mr-2 size-10 p-0" aria-label="Cerrar">
@@ -374,14 +412,14 @@ export class LimiteDeError extends Component<{ children: ReactNode }, { error: E
           <AlertTriangle className="mt-0.5 size-6 shrink-0 text-alto" aria-hidden />
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Esta pantalla no se pudo mostrar</h2>
-            <p className="mt-1 text-sm text-slate-600">Ocurrió un error inesperado en el navegador. Los datos no se modificaron. Recargue la página o vuelva al panorama.</p>
+            <p className="mt-1 text-sm text-slate-600">Ocurrió un error inesperado en el navegador. Los datos no se modificaron. Recargue la página o vuelva al centro de control.</p>
             <div className="mt-4 flex gap-2">
               <button className="btn-primario" onClick={() => window.location.reload()}>
                 <RefreshCw className="size-4" aria-hidden />
                 Recargar
               </button>
-              <a className="btn" href="/">
-                Ir al panorama
+              <a className="btn" href={`${import.meta.env.BASE_URL}panel`}>
+                Ir al centro de control
               </a>
             </div>
           </div>
@@ -389,4 +427,38 @@ export class LimiteDeError extends Component<{ children: ReactNode }, { error: E
       </div>
     )
   }
+}
+
+/**
+ * Panel desplegable: encabezado que se abre y cierra al hacer clic (acordeón accesible con <details>).
+ * Se usa en los costados de la sala de control y en las fichas largas.
+ */
+export function Desplegable({
+  titulo,
+  icono,
+  resumen,
+  abierto = true,
+  children,
+  className = '',
+}: {
+  titulo: ReactNode
+  icono?: ReactNode
+  resumen?: ReactNode
+  abierto?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <details open={abierto} className={`group/desp ${className}`}>
+      <summary className="flex min-h-12 list-none items-center gap-2.5 px-4 py-2.5 select-none hover:bg-white/[0.03] [&::-webkit-details-marker]:hidden">
+        {icono && <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white/[0.06] text-senal">{icono}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[1.05rem] leading-tight font-semibold text-tinta">{titulo}</span>
+          {resumen && <span className="block truncate text-xs text-slate-500">{resumen}</span>}
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-slate-500 transition-transform duration-200 group-open/desp:rotate-90" aria-hidden />
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  )
 }

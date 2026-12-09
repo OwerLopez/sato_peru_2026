@@ -40,15 +40,29 @@ def corte_from_name(name: str) -> pd.Timestamp:
     return pd.Timestamp(y, m, 1) + pd.offsets.MonthEnd(0)
 
 
+def corte_de(f: Path) -> pd.Timestamp:
+    """Fecha de corte de un anexo. Desde junio de 2026 los anexos ya no traen el mes en el nombre: se toma del informe
+    PDF del mismo envio (mismo identificador de gob.pe antes del primer '_')."""
+    try:
+        return corte_from_name(f.name)
+    except (IndexError, StopIteration):
+        pass
+    prefijo = f.name.split("_", 1)[0]
+    for g in sorted(f.parent.glob(f"{prefijo}_*")):
+        if g.name != f.name:
+            try:
+                return corte_from_name(g.name)
+            except (IndexError, StopIteration):
+                continue
+    raise ValueError(f"No se pudo determinar la fecha de corte de {f.name}: ni el anexo ni el informe del mismo envio la indican")
+
+
 def stage(raw: Path = RAW / "contraloria", out: Path = STAGING) -> Path:
     frames = []
     for f in sorted(raw.iterdir()):
         if not PATTERN.search(f.name) or "servicio" in f.name.lower() or f.suffix.lower() not in (".xlsx", ".xls"):
             continue
-        if f.name.startswith("8489152"):  # informe junio 2026: el nombre del anexo no trae el mes
-            corte = pd.Timestamp(2026, 6, 30)
-        else:
-            corte = corte_from_name(f.name)
+        corte = corte_de(f)
         x = pd.ExcelFile(f, engine="calamine")
         head = x.parse(x.sheet_names[0], header=None, nrows=15)
         hr = next(i for i in range(15) if head.iloc[i].notna().sum() > 8)

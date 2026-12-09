@@ -28,4 +28,7 @@ PROVINCIAS = [
 ]
 
 for _p in (RAW, STAGING, CURATED, FEATURES, ARTIFACTS):
-    _p.mkdir(parents=True, exist_ok=True)
+    try:
+        _p.mkdir(parents=True, exist_ok=True)
+    except OSError:  # sistema de archivos de solo lectura (funcion serverless): la API no escribe en estas carpetas
+        pass

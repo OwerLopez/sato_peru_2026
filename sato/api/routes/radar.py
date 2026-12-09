@@ -126,7 +126,8 @@ def resumen(departamento: str | None = None):
            from prediccion p join modelo m on m.id = p.modelo_id and m.activo join obra o on o.cuaderno_id = p.cuaderno_id
            where (cast(:dep as text) is null or o.departamento = :dep) group by 1 order by 1""", dep=dep)
     card = (db.one("select valor->>'obs_end' f from configuracion where clave = 'modelo_cartera'") or {}).get("f")
-    return {"fecha_corte_cuaderno": corte, "fecha_corte_cartera": card, "departamento": dep, "cuaderno": cua, "cartera": car, "consolidado": con, "cartera_otros": otros,
+    horizonte = (db.one("select horizonte_dias from modelo where activo") or {}).get("horizonte_dias")
+    return {"fecha_corte_cuaderno": corte, "horizonte_dias_cuaderno": horizonte, "fecha_corte_cartera": card, "departamento": dep, "cuaderno": cua, "cartera": car, "consolidado": con, "cartera_otros": otros,
             "distribucion": dist, "historico": hist}
 
 

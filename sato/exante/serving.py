@@ -11,7 +11,7 @@ Salidas en artifacts/cartera/:
   * explicaciones.parquet  : top-6 TreeSHAP de las predicciones de obras activas y recientes.
   * cartera_card.json      : umbrales de nivel (elegidos con predicciones fuera de tiempo previas al test) y metricas.
 
-Estado operativo (dataset INFOBRAS con registros hasta OBS_END = 2026-03-31):
+Estado operativo según el corte observado del dataset INFOBRAS:
   * ACTIVA      : en ejecucion/paralizada, sin fin real y con registro de avance en los 12 meses previos a OBS_END.
   * CONSUMADO   : activa cuyo limite de retraso significativo (fin programado + 30 % del plazo) ya vencio.
   * FINALIZADA  : con fecha real de fin.
@@ -27,24 +27,22 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sato.config import ARTIFACTS, FEATURES, STAGING
-from sato.exante.seguimiento import OBS_END as SEG_OBS_END
+from sato.config import ARTIFACTS, FEATURES
+from sato.exante.dataset import VERSION_TEMPORAL, corte_dataset, huella
 from sato.exante.train import make, text_scores
 from sato.serving.descriptions_cartera import describe_c, group_c
 
 log = logging.getLogger(__name__)
 OUT = ARTIFACTS / "cartera"
-OBS_END = pd.Timestamp("2026-03-31")
-ACTIVIDAD_DESDE = OBS_END - pd.DateOffset(months=12)
 TOP_K = 6
 
 
-def estado_operativo(d: pd.DataFrame) -> pd.Series:
+def estado_operativo(d: pd.DataFrame, corte: pd.Timestamp) -> pd.Series:
     fin = d["fecha_de_finalizacion_real"].notna()
     ejec = d["estado_de_ejecucion"].str.startswith(("En Ejec", "Paraliz"), na=False)
-    reciente = d["fecha_de_registro_de_avance"] >= ACTIVIDAD_DESDE
+    reciente = d["fecha_de_registro_de_avance"].between(corte - pd.DateOffset(months=12), corte)
     lim = d["fecha_de_inicio_de_obra"] + pd.to_timedelta(np.ceil(d["plazo_de_ejecucion_en_dias"] * 1.3), unit="D")
-    e = np.select([fin, ejec & reciente & (lim < OBS_END), ejec & reciente, ejec], ["FINALIZADA", "CONSUMADO", "ACTIVA", "DESACTUALIZADA"], "OTRO")
+    e = np.select([fin, ejec & reciente & (lim < corte), ejec & reciente, ejec], ["FINALIZADA", "CONSUMADO", "ACTIVA", "DESACTUALIZADA"], "OTRO")
     return pd.Series(e, index=d.index)
 
 
@@ -70,13 +68,11 @@ def inicio(res_params: dict) -> tuple[pd.DataFrame, list[dict]]:
     cats = [c for c in feats if not pd.api.types.is_numeric_dtype(d[c])]
     for c in cats:
         d[c] = d[c].astype("category")
-    ib = pd.read_parquet(STAGING / "infobras_obras.parquet", columns=["codigo_infobras", "fecha_de_registro_de_avance"])
-    d = d.merge(ib.drop_duplicates("codigo_infobras"), on="codigo_infobras", how="left")
-    d["estado_operativo"] = estado_operativo(d)
+    d["estado_operativo"] = estado_operativo(d, corte_dataset(d))
     groups = d["codigo_entidad"].fillna("NA")
     year = d["fecha_de_inicio_de_obra"].dt.year
     preds, expl = [], []
-    for Y in range(2016, 2027):
+    for Y in range(2016, int(year.max()) + 1):
         cut = pd.Timestamp(Y, 1, 1)
         fit = d["y"].notna() & (d["known"] < cut)
         sel = year == Y
@@ -109,7 +105,7 @@ def seguimiento(params: dict, d_obras: pd.DataFrame) -> tuple[pd.DataFrame, list
 
     lab = pd.read_parquet(FEATURES / "seguimiento_panel.parquet")
     act = d_obras[d_obras["estado_operativo"] == "ACTIVA"]
-    cur = panel_for(act["codigo_infobras"], end=OBS_END)
+    cur = panel_for(act["codigo_infobras"], end=corte_dataset(d_obras))
     cur = cur[~cur["codigo_infobras"].isin(lab["codigo_infobras"])]  # activas sin etiqueta aun
     d = pd.concat([lab, cur], ignore_index=True)
     d["y"] = d["y_30"]
@@ -119,7 +115,7 @@ def seguimiento(params: dict, d_obras: pd.DataFrame) -> tuple[pd.DataFrame, list
     for c in cats:
         d[c] = d[c].astype("category")
     preds, expl = [], []
-    for Y in range(2019, 2027):
+    for Y in range(2019, int(d["T"].dt.year.max()) + 1):
         cut = pd.Timestamp(Y, 1, 1)
         fit = d["y"].notna() & (d["T"] < cut) & (d["known"] < cut)
         sel = d["T"].dt.year == Y
@@ -146,9 +142,17 @@ def build(out: Path = OUT) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     r_ini = json.loads((ARTIFACTS / "exante" / "resultados_y_30.json").read_text(encoding="utf-8"))
     r_seg = json.loads((ARTIFACTS / "exante" / "resultados_seguimiento.json").read_text(encoding="utf-8"))
+    corte = corte_dataset(pd.read_parquet(FEATURES / "exante_dataset.parquet", columns=["corte_observacion"]))
+    origen = huella(FEATURES / "exante_dataset.parquet")
+    panel = huella(FEATURES / "seguimiento_panel.parquet")
+    for nombre, res in (("inicio", r_ini), ("seguimiento", r_seg)):
+        if (res.get("version_temporal"), res.get("corte_observacion"), res.get("dataset_sha256")) != (VERSION_TEMPORAL, str(corte.date()), origen):
+            raise ValueError(f"Recalcule el experimento de {nombre} con la metodología y el corte del dataset")
+    if r_seg.get("panel_sha256") != panel:
+        raise ValueError("Recalcule el experimento de seguimiento para el panel actual")
     P1, e1, d = inicio(r_ini["modelos"]["lgbm"]["params"])
     P2, e2 = seguimiento(r_seg["modelos"]["seguimiento_lgbm"]["params"], d)
-    card = {"obs_end": str(OBS_END.date()), "actividad_desde": str(ACTIVIDAD_DESDE.date()), "umbrales": {},
+    card = {"dataset_sha256": origen, "panel_sha256": panel, "obs_end": str(corte.date()), "version_temporal": VERSION_TEMPORAL, "actividad_desde": str((corte - pd.DateOffset(months=12)).date()), "umbrales": {},
             "metricas_test": {"inicio": r_ini["modelos"], "seguimiento": r_seg["modelos"]},
             "periodos": {"inicio": r_ini["periodos"], "seguimiento": r_seg["periodos"]}}
     P = []
@@ -189,4 +193,3 @@ def build(out: Path = OUT) -> Path:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     build()
-    assert SEG_OBS_END == OBS_END

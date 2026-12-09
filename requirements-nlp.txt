@@ -1,4 +1,9 @@
 # Solo para recalcular embeddings (GPU opcional). Instalar torch segun la plataforma:
-#   pip install torch --index-url https://download.pytorch.org/whl/cu128   (CUDA)
+#   pip install "torch==2.14.1+cu130" --index-url https://download.pytorch.org/whl/cu130   (CUDA 13; el indice de PyPI solo trae la version CPU)
 #   pip install torch                                                       (CPU)
 sentence-transformers==6.1.0
+# Asistente RAG/CRAG (sato/rag): extracción de la normativa y modelo de lenguaje local en 4 bits
+pymupdf==1.28.2
+transformers==5.17.0
+accelerate==1.16.0
+bitsandbytes==0.50.2

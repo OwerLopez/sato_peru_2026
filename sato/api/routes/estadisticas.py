@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.cache import cacheado
 from sato.api.security import require_role
 
@@ -16,10 +16,10 @@ def resumen():
     kpi = db.one(
         """select count(*) obras, count(*) filter (where estado_observado = 'EN_EJECUCION') en_ejecucion,
                   count(*) filter (where fecha_atraso is not null) con_atraso_normativo,
-                  count(*) filter (where cui is not null) con_cui, count(distinct provincia) provincias,
-                  (select count(*) from asiento) asientos
+                  count(*) filter (where cui is not null) con_cui, count(distinct provincia) provincias
            from obra"""
     )
+    kpi["asientos"] = lake.conteos()["asiento"]
     vig = db.one(
         """select count(*) evaluadas, count(*) filter (where alerta) alertas, count(*) filter (where nivel = 'ALTO') alto,
                   count(*) filter (where nivel = 'MEDIO') medio
@@ -74,17 +74,19 @@ def comparacion(objetivo: str = Query("atraso", max_length=20)):
 
 @router.get("/fuentes")
 def fuentes():
+    cobertura = db.one(
+        """select (select count(*) from obra) obras, (select count(*) from obra where cui is not null) obras_con_cui,
+                  (select count(*) from obra where codigo_infobras is not null) obras_con_infobras,
+                  (select count(*) from obra where url_contrato_seace is not null) obras_con_contrato_seace,
+                  (select count(*) from obra where historia_completa) obras_historia_completa,
+                  (select count(*) from contraloria_paralizada) registros_contraloria"""
+    )
+    cobertura["inversiones_con_siaf"] = lake.conteos()["inversiones_con_siaf"]
     return {
         "corte": db.one("select fecha_corte, generado_en, descripcion from corte_datos order by id desc limit 1"),
         "archivos": db.rows("select fuente, url, ruta, bytes, sha256, last_modified, descargado_en from fuente_archivo order by fuente, ruta"),
-        "cobertura": db.one(
-            """select (select count(*) from obra) obras, (select count(*) from obra where cui is not null) obras_con_cui,
-                      (select count(*) from obra where codigo_infobras is not null) obras_con_infobras,
-                      (select count(*) from obra where url_contrato_seace is not null) obras_con_contrato_seace,
-                      (select count(*) from obra where historia_completa) obras_historia_completa,
-                      (select count(distinct cui) from siaf_mensual) inversiones_con_siaf,
-                      (select count(*) from contraloria_paralizada) registros_contraloria"""
-        ),
+        "cobertura": cobertura,
+        "almacenamiento": lake.estado(),
     }
 
 

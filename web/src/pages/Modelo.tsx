@@ -106,7 +106,7 @@ export function TablaPoliticas({ titulo, b }: { titulo: string; b: Backtest }) {
   return (
     <div>
       <div className="mb-2 text-sm font-medium text-slate-800">{titulo}</div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla de desempeño del modelo">
         <table className="tabla">
           <thead>
             <tr>
@@ -227,7 +227,7 @@ export function DetalleTecnico() {
         {c.isLoading ? (
           <Cargando />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla de desempeño del modelo">
             <table className="tabla min-w-[760px]">
               <thead>
                 <tr>

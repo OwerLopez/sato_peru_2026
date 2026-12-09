@@ -31,7 +31,7 @@ from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import BaseDocTemplate, CondPageBreak, Frame, KeepTogether, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
-from sato.api import db
+from sato.api import db, lake
 from sato.api.security import audit
 
 router = APIRouter(tags=["informes"])
@@ -269,9 +269,10 @@ def _construir(o, m, serie, fact, evid, sims, cal, oid: str) -> bytes:
         msg = (f"La obra ya registró el evento formal de atraso el {_fecha(o['fecha_atraso'])}. La última estimación disponible antes de "
                f"esa fecha fue de {_pct(ult['score'])} (nivel {nivel.lower()}).")
     else:
+        hasta = ult["fecha_corte"] + dt.timedelta(days=m["horizonte_dias"])
         msg = (f"Al corte del {_fecha(ult['fecha_corte'])} la obra no registra el evento formal de atraso. El modelo estima una probabilidad de "
                f"<b>{_pct(ult['score'])}</b> de que se registre la causal de demora injustificada (valorización acumulada ejecutada menor al 80 % "
-               f"de la programada; RLCE art. 203 / RLGCP art. 207) en los próximos {m['horizonte_dias']} días si persisten los factores detectados.")
+               f"de la programada; RLCE art. 203 / RLGCP art. 207) hasta el {_fecha(hasta)}, fin de la ventana evaluada para ese corte.")
     conf = ""
     if cal and cal["tasa"] is not None and cal["base"]:
         veces = cal["tasa"] / cal["base"] if cal["base"] else None
@@ -505,9 +506,7 @@ def informe_pdf(cuaderno_id: UUID, request: Request):
         raise HTTPException(409, "La obra no tiene predicciones del modelo activo")
     ult = serie[-1]
     fact = db.rows("select descripcion, grupo, shap from explicacion where prediccion_id = :p order by rango", p=ult["id"])
-    evid = db.rows("""select ev.feature, ev.fuente, ev.fecha, ev.extracto, a.nro_asiento, a.tipo, a.rol, a.archivo_fuente
-                      from evidencia ev left join asiento a on a.id = ev.asiento_id where ev.prediccion_id = :p
-                      order by ev.fecha desc nulls last limit 12""", p=ult["id"])
+    evid = sorted(lake.evidencia(ult["id"]), key=lambda e: (e["fecha"] is None, -(e["fecha"].toordinal() if e["fecha"] else 0)))[:12]
     vistos: set = set()
     evid = [e for e in evid if not ((e["fuente"], e["nro_asiento"], e["extracto"]) in vistos or vistos.add((e["fuente"], e["nro_asiento"], e["extracto"])))]
     sims = db.rows("select descripcion, score_base, score_escenario from simulacion where prediccion_id = :p order by score_escenario", p=ult["id"])

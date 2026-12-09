@@ -27,14 +27,38 @@ from sqlalchemy.exc import OperationalError
 
 from sato import __version__
 from sato.api.db import engine
-from sato.api.routes import alertas, auth, cartera, estadisticas, informe, obras, radar, sistema
+from sato.api.routes import (
+    actores,
+    alertas,
+    analista,
+    asistente,
+    auth,
+    cartera,
+    estadisticas,
+    impacto,
+    informe,
+    informe_zona,
+    obras,
+    radar,
+    simulador,
+    sistema,
+    veredicto,
+)
+from sato.api.security import client_ip
 from sato.api.settings import get_settings
 
 log = logging.getLogger("sato.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 settings = get_settings()
-limiter = Limiter(key_func=get_remote_address, default_limits=[settings.rate_limit])
+
+
+def _clave_limite(request: Request) -> str:
+    # slowapi entrega la solicitud solo si el parametro se llama `request`
+    return client_ip(request) or get_remote_address(request)
+
+
+limiter = Limiter(key_func=_clave_limite, default_limits=[settings.rate_limit])
 
 app = FastAPI(
     title="SATO API",
@@ -118,5 +142,5 @@ def ready():
     return {"status": "ready", "modelo": m[0], "corte_datos": str(corte)}
 
 
-for r in (radar.router, cartera.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
+for r in (actores.router, asistente.router, radar.router, cartera.router, impacto.router, simulador.router, analista.router, veredicto.router, informe_zona.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
     app.include_router(r, prefix="/api/v1")

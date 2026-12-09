@@ -20,8 +20,10 @@ Semantica (verificada empiricamente, ver docs/research/EVIDENCE_LOG.md E6):
 
 from __future__ import annotations
 
+import hashlib
 import logging
-import subprocess
+import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -45,16 +47,34 @@ AMOUNTS = [
 def stage_year(zip_path: Path, out_dir: Path = STAGING / "siaf", keep_csv: bool = False) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (zip_path.stem.split("-")[0] + ".parquet")
-    if out.exists():
-        log.info("ya existe %s", out)
+    sello = out.with_suffix(".sha256")
+    with zip_path.open("rb") as archivo:
+        huella = hashlib.file_digest(archivo, "sha256").hexdigest()
+    if out.exists() and sello.exists() and sello.read_text(encoding="ascii").strip() == huella:
+        log.info("ya existe %s para el archivo oficial sin cambios", out)
         return out
-    with zipfile.ZipFile(zip_path) as z:
-        name = z.namelist()[0]
-        csv_path = zip_path.parent / name
-        if not csv_path.exists():
-            log.info("descomprimiendo %s", name)
-            # unzip del sistema es mas rapido que zipfile para 10 GB
-            subprocess.run(["unzip", "-o", "-q", str(zip_path), "-d", str(zip_path.parent)], check=True)
+    with tempfile.TemporaryDirectory(prefix=".siaf-", dir=out_dir) as tmp:
+        tmp_dir = Path(tmp)
+        with zipfile.ZipFile(zip_path) as z:
+            csv = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv")]
+            if len(csv) != 1:
+                raise ValueError(f"{zip_path.name}: se esperaba un CSV oficial")
+            csv_path = tmp_dir / Path(csv[0].filename).name
+            log.info("descomprimiendo %s", csv_path.name)
+            with z.open(csv[0]) as origen, csv_path.open("wb") as destino:
+                shutil.copyfileobj(origen, destino, length=8 * 1024 * 1024)
+        nuevo = tmp_dir / out.name
+        _agregar(csv_path, nuevo, zip_path.stem.split("-")[0])
+        nuevo.replace(out)
+        temporal = tmp_dir / sello.name
+        temporal.write_text(huella + "\n", encoding="ascii")
+        temporal.replace(sello)
+        if keep_csv:
+            csv_path.replace(zip_path.parent / csv_path.name)
+    return out
+
+
+def _agregar(csv_path: Path, out: Path, anio: str) -> None:
     sums = ",\n".join(f"sum(try_cast({a} as double)) as {a.lower()}" for a in AMOUNTS)
     sql = f"""
     copy (
@@ -72,14 +92,16 @@ def stage_year(zip_path: Path, out_dir: Path = STAGING / "siaf", keep_csv: bool 
       group by all
     ) to '{out.as_posix()}' (format parquet, compression zstd)
     """
-    con = duckdb.connect()
-    con.sql("set preserve_insertion_order=false")
-    con.sql(sql)
-    n = con.sql(f"select count(*), count(distinct cui) from '{out.as_posix()}'").fetchone()
-    log.info("%s -> %s filas, %s CUI", zip_path.name, n[0], n[1])
-    if not keep_csv:
-        csv_path.unlink()
-    return out
+    with duckdb.connect() as con:
+        con.sql("set preserve_insertion_order=false")
+        con.sql(sql)
+        n, cuis, validas = con.execute(
+            """select count(*), count(distinct cui),
+                      count(*) filter (where anio = ? and mes between 0 and 12)
+               from read_parquet(?)""", [int(anio), out.as_posix()]).fetchone()
+    if not n or validas != n:
+        raise ValueError(f"SIAF {anio}: no hay datos o existen períodos inválidos")
+    log.info("SIAF %s -> %s filas, %s CUI", anio, n, cuis)
 
 
 def stage_all(raw_dir: Path = RAW / "mef" / "siaf") -> list[Path]:

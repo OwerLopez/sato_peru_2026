@@ -4,7 +4,7 @@
 
 Cada archivo descargado se registra en data/raw/manifest.jsonl con: fuente, URL,
 ruta local, bytes, SHA-256, Last-Modified del servidor y fecha de descarga.
-Si el archivo ya existe con el mismo tamanio remoto, no se vuelve a descargar.
+Se reutiliza una descarga verificada cuando su identificador remoto y SHA-256 coinciden.
 Reintentos con backoff exponencial ante errores transitorios.
 
 Nota: el certificado TLS de datosabiertos.mef.gob.pe fallo la validacion de la
@@ -43,39 +43,68 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _record(source: str, url: str, path: Path, last_modified: str | None) -> None:
+def _record(source: str, url: str, path: Path, last_modified: str | None, etag: str | None = None) -> None:
     rec = dict(source=source, url=url, path=path.relative_to(RAW).as_posix(), bytes=path.stat().st_size, sha256=_sha256(path),
-               last_modified=last_modified, downloaded_at=dt.datetime.now(dt.UTC).isoformat())
+               last_modified=last_modified, etag=etag, downloaded_at=dt.datetime.now(dt.UTC).isoformat())
     with MANIFEST.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+def _descarga_conocida(dest: Path, url: str) -> dict:
+    if not dest.is_file() or not MANIFEST.exists():
+        return {}
+    rel = dest.relative_to(RAW).as_posix()
+    with MANIFEST.open(encoding="utf-8") as f:
+        entradas = (json.loads(linea) for linea in f if linea.strip())
+        ultima = {}
+        for entrada in entradas:
+            if entrada.get("path") == rel and entrada.get("url") == url:
+                ultima = entrada
+        return ultima
+
+
 def fetch(url: str, dest: Path, source: str, retries: int = 5, force: bool = False) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    last_mod = None
+    previa = _descarga_conocida(dest, url) if not force else {}
     for attempt in range(retries):
         try:
             head = SESSION.head(url, allow_redirects=True, timeout=60)
-            size = int(head.headers.get("Content-Length", -1))
-            last_mod = head.headers.get("Last-Modified")
-            if dest.exists() and not force and (size < 0 or dest.stat().st_size == size):
-                log.info("sin cambios: %s", dest.name)
-                return dest
+            if previa and head.ok:
+                etag = head.headers.get("ETag")
+                momento = head.headers.get("Last-Modified")
+                misma = etag == previa.get("etag") if etag else bool(momento and momento == previa.get("last_modified"))
+                if misma and dest.stat().st_size == previa["bytes"] and _sha256(dest) == previa["sha256"]:
+                    log.info("sin cambios: %s", dest.name)
+                    return dest
             tmp = dest.with_suffix(dest.suffix + ".part")
-            with SESSION.get(url, stream=True, timeout=300) as r:
+            with SESSION.get(url, stream=True, timeout=300, headers={"Accept-Encoding": "identity"}) as r:
                 r.raise_for_status()
+                if r.status_code != 200:
+                    raise requests.RequestException(f"respuesta HTTP inesperada: {r.status_code}")
                 with tmp.open("wb") as f:
                     for chunk in r.iter_content(1 << 20):
                         f.write(chunk)
+                size = r.headers.get("Content-Length")
+                if tmp.stat().st_size == 0 or (size and not r.headers.get("Content-Encoding") and tmp.stat().st_size != int(size)):
+                    raise requests.RequestException("descarga vacía o incompleta")
+                last_mod, etag = r.headers.get("Last-Modified"), r.headers.get("ETag")
             tmp.replace(dest)
-            _record(source, url, dest, last_mod)
+            _record(source, url, dest, last_mod, etag)
             log.info("descargado %s (%s bytes)", dest.name, dest.stat().st_size)
             return dest
         except requests.RequestException as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            definitivo = status is not None and 400 <= status < 500 and status != 429
+            if attempt + 1 == retries or definitivo:
+                if dest.exists() and dest.stat().st_size > 0:
+                    # la fuente retiro o movio el archivo: se reutiliza la copia local ya registrada
+                    log.warning("no disponible en la fuente (%s), se usa la copia local: %s", status or e, dest.name)
+                    return dest
+                raise RuntimeError(f"No se pudo descargar {url}") from e
             wait = 2 ** attempt * 5
             log.warning("error %s en %s; reintento en %ss", e, url, wait)
             time.sleep(wait)
-    raise RuntimeError(f"No se pudo descargar {url}")
+    raise ValueError("retries debe ser positivo")
 
 
 def oece() -> None:
@@ -91,7 +120,13 @@ def oece() -> None:
 def mef() -> None:
     for f in S.MEF_FILES:
         sub = "docs" if "Diccionario" in f else ""
-        fetch(f"{S.MEF_FS}/{f}", RAW / "mef" / sub / f, "MEF")
+        try:
+            fetch(f"{S.MEF_FS}/{f}", RAW / "mef" / sub / f, "MEF")
+        except RuntimeError:
+            # los diccionarios son documentacion: si el MEF retira uno, se sigue con la copia local (si la hay)
+            if "Diccionario" not in f:
+                raise
+            log.warning("diccionario no disponible en el MEF, se omite: %s", f)
 
 
 def siaf() -> None:

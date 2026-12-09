@@ -90,7 +90,7 @@ export function VistaPreviaCuaderno({ prediccionId, cuadernoId, nombre }: { pred
   return (
     <div className="space-y-5">
       <div className="text-sm font-medium text-slate-900">{nombre}</div>
-      <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 p-4">
+      <div className="grid grid-cols-2 gap-4 rounded-xl border border-linea p-4">
         <div>
           <div className="text-xs text-slate-500">Riesgo de atraso formal en {p.horizonte_dias} días</div>
           <div className="mt-1">

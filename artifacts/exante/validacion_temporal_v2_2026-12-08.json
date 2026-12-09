@@ -1,0 +1,165 @@
+{
+ "version_temporal": 2,
+ "dataset_sha256": "cb1d8252aab3bd197ee4a103607b510355f93713bdac013a102e2e2351b87d95",
+ "corte_observacion": "2026-03-31",
+ "target": "y_30",
+ "with_text": true,
+ "n_features": 44,
+ "features": [
+  "ea_modalidad",
+  "ea_naturaleza",
+  "ea_tipo1",
+  "ea_tipo2",
+  "ea_tipo3",
+  "ea_nivel_gobierno",
+  "ea_sector_entidad",
+  "ea_departamento",
+  "ea_tipo_inversion",
+  "ea_marco",
+  "ea_funcion",
+  "ea_log_plazo",
+  "ea_log_costo_et",
+  "ea_log_monto_contrato",
+  "ea_ratio_contrato_et",
+  "ea_log_monto_viable",
+  "ea_costo_por_dia",
+  "ea_con_supervision",
+  "ea_terreno_entregado",
+  "ea_entrega_parcial",
+  "ea_dias_expediente_inicio",
+  "ea_dias_viabilidad_inicio",
+  "ea_saldo_de_obra",
+  "ea_reconstruccion",
+  "ea_reactivacion",
+  "ea_mes_inicio",
+  "ea_anio_inicio",
+  "ea_tiene_cui",
+  "hist_entidad_obras_previas",
+  "hist_entidad_resultados_previos",
+  "hist_entidad_tasa_retraso",
+  "hist_entidad_sobreplazo_mediano",
+  "hist_entidad_en_curso",
+  "hist_contratista_obras_previas",
+  "hist_contratista_resultados_previos",
+  "hist_contratista_tasa_retraso",
+  "hist_contratista_sobreplazo_mediano",
+  "hist_contratista_en_curso",
+  "hist_provincia_obras_previas",
+  "hist_provincia_resultados_previos",
+  "hist_provincia_tasa_retraso",
+  "hist_provincia_sobreplazo_mediano",
+  "hist_provincia_en_curso",
+  "ea_txt_nombre"
+ ],
+ "periodos": {
+  "train": [
+   "2012-01-01",
+   "2020-06-22",
+   65842,
+   0.4394763221044318
+  ],
+  "valid": [
+   "2020-07-01",
+   "2021-12-30",
+   11891,
+   0.38819275081994786
+  ],
+  "test": [
+   "2022-01-01",
+   "2024-06-30",
+   25949,
+   0.5228717869667424
+  ]
+ },
+ "modelos": {
+  "lgbm": {
+   "params": {
+    "num_leaves": 127,
+    "mcs": 100,
+    "n_estimators": 100
+   },
+   "umbral_f1_valid": 0.3333680511107063,
+   "arequipa": {
+    "n": 1481,
+    "positivos": 902,
+    "prevalencia": 0.6090479405806887,
+    "pr_auc": 0.782337906352683,
+    "roc_auc": 0.6999691723247896,
+    "brier": 0.2526894576964402,
+    "umbral": 0.3333680511107063,
+    "alertas": 996,
+    "precision": 0.6927710843373494,
+    "recall": 0.7649667405764967,
+    "f1": 0.7270811380400422,
+    "f2": 0.7493483927019983,
+    "tp": 690,
+    "fp": 306,
+    "fn": 212,
+    "tn": 273,
+    "precision_top10": 0.8851351351351351,
+    "recall_top10": 0.14523281596452328,
+    "precision_top20": 0.8175675675675675,
+    "recall_top20": 0.2682926829268293,
+    "precision_top30": 0.8085585585585585,
+    "recall_top30": 0.39800443458980045
+   },
+   "nacional": {
+    "n": 25949,
+    "positivos": 13568,
+    "prevalencia": 0.5228717869667424,
+    "pr_auc": 0.7295161182191418,
+    "roc_auc": 0.7045186567633304,
+    "brier": 0.23088292235904964,
+    "umbral": 0.3333680511107063,
+    "alertas": 15938,
+    "precision": 0.6327644622913791,
+    "recall": 0.7432930424528302,
+    "f1": 0.6835897783501661,
+    "f2": 0.7182025352513887,
+    "tp": 10085,
+    "fp": 5853,
+    "fn": 3483,
+    "tn": 6528,
+    "precision_top10": 0.8581888246628131,
+    "recall_top10": 0.16413620283018868,
+    "precision_top20": 0.7892100192678227,
+    "recall_top20": 0.3018867924528302,
+    "precision_top30": 0.7400128452151573,
+    "recall_top30": 0.4246020047169811
+   }
+  }
+ },
+ "bootstrap_arequipa": [
+  {
+   "score": "s_lgbm",
+   "metrica": "pr",
+   "media": 0.7714442242409119,
+   "ic_inf": 0.6911285200226464,
+   "ic_sup": 0.851194970483625
+  },
+  {
+   "score": "s_lgbm",
+   "metrica": "roc",
+   "media": 0.6944685714623356,
+   "ic_inf": 0.6406917277186576,
+   "ic_sup": 0.7579164752223655
+  }
+ ],
+ "bootstrap_nacional": [
+  {
+   "score": "s_lgbm",
+   "metrica": "pr",
+   "media": 0.72815950213799,
+   "ic_inf": 0.6851737155403023,
+   "ic_sup": 0.7652149421212262
+  },
+  {
+   "score": "s_lgbm",
+   "metrica": "roc",
+   "media": 0.703860168381732,
+   "ic_inf": 0.6766735415444828,
+   "ic_sup": 0.724430927844494
+  }
+ ],
+ "segundos": 130.7
+}

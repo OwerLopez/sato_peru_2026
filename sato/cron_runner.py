@@ -5,12 +5,13 @@
 
 Politica (configurable por entorno):
   * SATO_SYNC_DIA (2): dia del mes en que se sincroniza (OECE publica los asientos del mes anterior el dia 1).
-  * SATO_SYNC_PASOS ("ingest staging integration features release cartera monitor load"): pasos del pipeline.
+  * SATO_SYNC_PASOS ("ingest staging integration features release cartera_experimentos cartera monitor load"): pasos del pipeline.
     Los embeddings y la grilla experimental no se recalculan automaticamente (GPU / costo); se ejecutan a demanda.
   * SATO_SYNC_MAX_INTENTOS (3): intentos por mes; entre intentos fallidos se espera 2, 4, 8... horas.
   * SATO_PASO_REINTENTOS (2): reintentos inmediatos de un paso ante errores transitorios (red, base de datos), con espera
     exponencial. Un rechazo de la compuerta de integridad NO se reintenta: los datos de origen no cambiaran en minutos.
   * SATO_DIGEST_DIA_SEMANA (0 = lunes): dia del resumen semanal por correo.
+  * Tras cada sincronizacion OK se avisa a los suscriptores las obras que subieron a riesgo alto (sato.services.escalamiento).
   * SATO_ALERTAS_EMAIL: correos (separados por coma) que reciben los avisos de operacion (fallo, rechazo, deriva del modelo).
 
 Autocontrol:
@@ -38,7 +39,7 @@ from sato.serving.load_db import CargaRechazada, dsn
 
 log = logging.getLogger("sato.cron")
 CANDADO = 7_314_159  # clave del advisory lock de la sincronizacion
-PASOS_DEFECTO = "ingest staging integration features release cartera monitor load"
+PASOS_DEFECTO = "ingest staging integration features release cartera_experimentos cartera monitor load"
 
 
 def reintentar(fn: Callable[[], None], intentos: int, espera_s: float, dormir: Callable[[float], None] | None = None) -> int:
@@ -136,7 +137,31 @@ def sincronizar() -> str:
                   "La plataforma sigue sirviendo los datos del corte anterior.")
     else:
         avisos_monitoreo()
+        copiar_galerias()
+        avisos_escalamiento()
     return estado
+
+
+def copiar_galerias() -> None:
+    """Guarda la galeria de INFOBRAS de cada obra en ejecucion (la produccion fuera del Peru no puede leer el portal)."""
+    from sato.services import galerias
+
+    try:
+        galerias.run()
+    except Exception as e:  # noqa: BLE001
+        log.exception("copia de galerias fallida")
+        notificar("copia de galerias de INFOBRAS fallida", f"No se pudieron copiar las galerias de fotos: {e}")
+
+
+def avisos_escalamiento() -> None:
+    """Tras una sincronizacion exitosa, avisa a los suscriptores las obras que subieron a riesgo alto."""
+    from sato.services import escalamiento
+
+    try:
+        escalamiento.run(os.environ.get("SATO_BASE_URL", "http://localhost:8080"))
+    except Exception as e:  # noqa: BLE001 - un fallo de correo no invalida la sincronizacion ya registrada
+        log.exception("avisos de escalamiento fallidos")
+        notificar("avisos de riesgo alto fallidos", f"No se pudieron enviar los avisos de obras que subieron a riesgo alto: {e}")
 
 
 def avisos_monitoreo() -> None:

@@ -49,7 +49,7 @@ def test_migraciones_en_base_limpia_e_idempotentes(base_limpia):
         tablas = {r[0] for r in c.execute("select table_name from information_schema.tables where table_schema = 'sato'")}
         assert {"obra", "asiento", "prediccion", "cartera_obra", "carga_datos", "servicio_latido", "suscripcion"} <= tablas
         vistas = {r[0] for r in c.execute("select matviewname from pg_matviews where schemaname = 'sato'")}
-        assert vistas == {"cartera_riesgo_vigente", "obra_prediccion_vigente"}
+        assert vistas == {"cartera_riesgo_vigente", "obra_prediccion_vigente", "perfil_actor"}
 
 
 def test_toda_clave_foranea_tiene_indice(base_limpia):

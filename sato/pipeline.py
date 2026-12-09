@@ -95,17 +95,18 @@ def release():
 
 
 def cartera():
-    from sato.exante import dataset, seguimiento, serving
+    from sato.exante import serving, termino_avance
 
-    dataset.build()
-    seguimiento.build_panel()
     serving.build()
+    termino_avance.build()  # tiempo restante segun el avance fisico (MEF + INFOBRAS), validado con anios no vistos
 
 
 def cartera_experimentos():
-    from sato.exante import seguimiento, train
+    from sato.exante import dataset, seguimiento, train
 
-    train.run("y_30")
+    dataset.build()
+    seguimiento.build_panel()
+    train.run("y_30", models=("regla", "lgbm"))
     seguimiento.run()
 
 
@@ -113,6 +114,13 @@ def monitor():
     from sato.models import monitor as m
 
     m.report()
+
+
+def normativa():
+    from sato.rag import corpus
+
+    corpus.descargar()  # normas consolidadas oficiales de gob.pe, con SHA-256 en el manifiesto
+    corpus.construir()  # fragmentos por articulo y reporte de calidad para el asistente normativo
 
 
 def load():
@@ -127,9 +135,9 @@ def load():
 
 STEPS = dict(ingest=ingest, staging=staging, integration=integration, features=features, embeddings=embeddings,
              experiments=experiments, release=release, cartera=cartera, cartera_experimentos=cartera_experimentos,
-             monitor=monitor, load=load)
+             monitor=monitor, load=load, normativa=normativa)
 ALL = ["ingest", "staging", "integration", "features", "embeddings", "experiments", "release", "cartera_experimentos", "cartera",
-       "monitor", "load"]
+       "monitor", "load", "normativa"]
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")

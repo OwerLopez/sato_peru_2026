@@ -1,18 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CalendarDays, ExternalLink, FileText, Highlighter, MapPin, Tag } from 'lucide-react'
+import { Building2, CalendarDays, Clock, Database, ExternalLink, FileText, Highlighter, ChartLine as LineIcon, ListChecks, MapPin, MessageCircleQuestion, NotebookPen, ShieldCheck, Tag, TrendingUp, Wallet } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { api, ESTADOS, fmtFecha, fmtMes, fmtNum, fmtPct, fmtSoles, nombreObra, qs, ROL, SECTOR, titulo, useCalibracion, type Evidencia, type Explicacion, type Factor, type Nivel, urlSegura } from '../api'
+import { api, ESTADOS, fmtFecha, fmtMes, fmtMillones, fmtNum, fmtPct, fmtSoles, nombreObra, qs, ROL, SECTOR, titulo, useCalibracion, type Evidencia, type Explicacion, type Factor, type Nivel, urlSegura } from '../api'
 import { useAuth } from '../auth'
-import { ConfianzaNivel, ListaFactores, VecesPromedio } from '../components/Factores'
-import { Cargando, CargandoPagina, Dato, ErrorMsg, EscalaRiesgo, InfoTip, Migas, NivelBadge, Paginacion, Panel, Seccion, Vacio } from '../components/ui'
+import { ListaFactores, VecesPromedio } from '../components/Factores'
+import { Ilustracion } from '../components/Ilustraciones'
+import { Avance, Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components/Visual'
+import { FondoObra, GaleriaInfobras } from '../components/FotosObra'
+import { fotosDeObra } from '../lib/fotos'
+import { Cargando, CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, NivelBadge, Paginacion, Panel, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
+import { ventanaAlerta } from '../lib/ventana'
 import { urlPdf } from '../estatico'
+import { Asistente } from '../components/Asistente'
+
+const PREGUNTAS_OBRA = [
+  '¿Por qué esta obra tiene este nivel de riesgo y qué exige la norma en ese caso?',
+  '¿Qué problemas reportan los asientos recientes del cuaderno?',
+  '¿Qué debe hacer la entidad si la obra acumula atraso?',
+]
 
 interface Detalle {
+  horizonte_dias?: number | null
   obra: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   infobras: Record<string, any> | null // eslint-disable-line @typescript-eslint/no-explicit-any
   contraloria_paralizada: { fecha_corte: string; avance_fisico: number; causal: string }[]
@@ -56,15 +69,6 @@ const FUENTE_EVIDENCIA: Record<string, string> = {
   INFOBRAS: 'INFOBRAS',
 }
 
-function Meta({ icono, children }: { icono: ReactNode; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">
-      <span className="text-slate-400">{icono}</span>
-      {children}
-    </span>
-  )
-}
-
 export default function ObraDetalle() {
   const { id = '' } = useParams()
   const d = useQuery({ queryKey: ['obra', id], queryFn: () => api<Detalle>(`/obras/${id}`) })
@@ -72,6 +76,7 @@ export default function ObraDetalle() {
   const cal = useCalibracion()
   const [sel, setSel] = useState<number | null>(null)
   const [tab, setTab] = useState('factores')
+  const [nombreCompleto, setNombreCompleto] = useState(false)
   const preds = r.data?.predicciones ?? []
   const pid = sel ?? preds.at(-1)?.prediccion_id ?? null
   const ex = useQuery({ queryKey: ['exp', pid], queryFn: () => api<Explicacion>(`/predicciones/${pid}`), enabled: pid !== null })
@@ -80,109 +85,201 @@ export default function ObraDetalle() {
   if (d.error) return <ErrorMsg error={d.error} reintentar={() => d.refetch()} />
   const o = d.data!.obra
   const vigente = o.tipo_prediccion === 'vigente' && o.score !== null
+  const ventana = ventanaAlerta(o.fecha_corte, d.data?.horizonte_dias ?? ex.data?.prediccion.horizonte_dias)
   const suben = (ex.data?.factores ?? []).filter((f) => f.shap > 0)
+  const nombre = nombreObra(o.denominacion)
+  const corto = nombre.length > 120 ? `${nombre.slice(0, 120).replace(/\s+\S*$/, '')}…` : nombre
+  const ib = d.data!.infobras
+  const codigoIb = o.codigo_infobras ?? ib?.codigo_infobras
+  const fotos = fotosDeObra(codigoIb)
+  const confianza = cal.data?.alerta_60d.niveles.find((x) => x.nivel === o.nivel)
+  const maxShap = Math.max(...suben.map((f) => f.shap), 0.0001)
+  const irA = (t: string) => {
+    setTab(t)
+    document.getElementById('secciones-ficha')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   return (
     <div className="space-y-5">
-      <div>
-        <Migas items={[{ a: '/obras', l: 'Alertas del cuaderno' }, { l: 'Ficha de la obra' }]} />
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-slate-900 sm:text-2xl" title={o.denominacion}>
-            {nombreObra(o.denominacion)}
-          </h1>
-          <div className="flex flex-wrap gap-2">
-            {o.score !== null && (
-              <a href={urlPdf(o.cuaderno_id)} className="btn-primario">
-                <FileText className="size-4" /> Informe técnico PDF
-              </a>
+      <Migas items={[{ a: '/obras', l: 'Alertas de atraso' }, { l: 'Ficha de la obra' }]} />
+
+      {/* cartel de obra: quién, dónde, cuánto y qué tan en riesgo está */}
+      <section className="cartel rounded-3xl" aria-labelledby="titulo-obra">
+        <FondoObra codigo={codigoIb} libres={fotos} />
+        <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="relative grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.55fr_1fr]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap gap-2">
+              <Ficha icono={<MapPin className="size-4" />}>{[o.distrito, o.provincia, o.departamento].filter(Boolean).map(titulo).join(', ')}</Ficha>
+              <Ficha icono={<Tag className="size-4" />}>{SECTOR[o.sector] ?? titulo(o.sector)}</Ficha>
+              <Ficha icono={<CalendarDays className="size-4" />}>{ESTADOS[o.estado_observado] ?? o.estado_observado}</Ficha>
+            </div>
+            <h1 id="titulo-obra" title={nombre} className="mt-4 font-display text-2xl leading-tight font-semibold text-white sm:text-[2rem]">
+              {nombreCompleto ? nombre : corto}
+            </h1>
+            {nombre !== corto && (
+              <button type="button" className="mt-1 text-sm font-semibold text-senal-claro hover:underline" aria-expanded={nombreCompleto} onClick={() => setNombreCompleto((v) => !v)}>
+                {nombreCompleto ? 'Ver nombre corto' : 'Ver nombre completo'}
+              </button>
+            )}
+            <p className="mt-3 flex items-center gap-2 text-slate-700">
+              <Building2 className="size-4 shrink-0 text-slate-500" aria-hidden /> {o.entidad ?? 'Entidad no identificada'}
+            </p>
+            <dl className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {(
+                [
+                  [<Wallet key="m" className="size-4" />, 'Monto del contrato', o.monto_contrato ? fmtMillones(o.monto_contrato) : null],
+                  [<Clock key="p" className="size-4" />, 'Plazo previsto', o.plazo_original_dias ? `${fmtNum(o.plazo_original_dias)} días` : null],
+                  [<NotebookPen key="a" className="size-4" />, 'Anotaciones en el cuaderno', o.n_asientos ? fmtNum(o.n_asientos) : null],
+                  [<CalendarDays key="u" className="size-4" />, 'Última anotación', o.ultimo_asiento ? fmtFecha(o.ultimo_asiento) : null],
+                ] as [ReactNode, string, string | null][]
+              )
+                .filter(([, , v]) => v)
+                .map(([i, l, v]) => (
+                  <Cifra key={l} icono={i} l={l} v={v} />
+                ))}
+            </dl>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {o.score !== null && (
+                <a href={urlPdf(o.cuaderno_id)} className="btn-primario rounded-full">
+                  <FileText className="size-4" aria-hidden /> Informe en PDF
+                </a>
+              )}
+              <button type="button" className="btn rounded-full" onClick={() => irA('preguntar')}>
+                <MessageCircleQuestion className="size-4" aria-hidden /> Preguntar a Amauta
+              </button>
+            </div>
+          </div>
+
+          <div className="vidrio rounded-2xl p-5">
+            {vigente ? (
+              <>
+                <h2 className="flex items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600">
+                  {ventana?.vigente ? 'Riesgo de atraso en los próximos 60 días' : 'Riesgo estimado en el último corte'} <InfoTip termino="atraso_formal" />
+                </h2>
+                <div className="mt-3">
+                  <Medidor
+                    posicion={o.percentil ?? o.score}
+                    color={COLOR_NIVEL[o.nivel as Nivel]}
+                    valor={NIVEL_TEXTO[o.nivel as Nivel]}
+                    unidad={
+                      <>
+                        <span className="num font-semibold text-slate-900">{fmtPct(o.score)}</span> de probabilidad
+                      </>
+                    }
+                    etiqueta={`Riesgo ${NIVEL_TEXTO[o.nivel as Nivel].toLowerCase()}, ${fmtPct(o.score)} de probabilidad; más alto que ${Math.round(100 * (o.percentil ?? 0))} de cada 100 obras evaluadas`}
+                  />
+                </div>
+                <div className="mt-2 text-center">
+                  <VecesPromedio score={o.score} base={cal.data?.alerta_60d.tasa_base} />
+                </div>
+                {ventana && (
+                  <div className="mt-5">
+                    <LineaTiempo desde={o.fecha_corte} hasta={ventana.hasta} etiquetaDesde="Último dato" etiquetaHasta="Fin de la alerta" />
+                    {!ventana.vigente && <p className="mt-2 text-center text-xs text-slate-500">Esta alerta ya venció: es una consulta histórica.</p>}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                <Ilustracion nombre="obras" className="h-24 w-32" />
+                <p className="text-slate-700">
+                  Sin alerta vigente
+                  {o.fecha_atraso ? `: ya registró el atraso el ${fmtFecha(o.fecha_atraso)}.` : ': obra terminada, con contrato resuelto o sin registros recientes.'}
+                </p>
+                <p className="text-sm text-slate-500">Abajo queda su historial.</p>
+              </div>
             )}
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-          <Meta icono={<MapPin className="size-4" />}>
-            {[o.distrito, o.provincia, o.departamento].filter(Boolean).map(titulo).join(', ')}
-          </Meta>
-          <Meta icono={<Building2 className="size-4" />}>{o.entidad ?? 'Entidad no identificada'}</Meta>
-          <Meta icono={<Tag className="size-4" />}>{SECTOR[o.sector] ?? titulo(o.sector)}</Meta>
-          <Meta icono={<CalendarDays className="size-4" />}>{ESTADOS[o.estado_observado] ?? o.estado_observado}</Meta>
-        </div>
-      </div>
+      </section>
 
-      {vigente ? (
-        <section className="tarjeta overflow-hidden">
-          <div className="grid gap-5 p-5 md:grid-cols-[1.1fr_0.8fr_1.4fr]">
-            <div>
-              <div className="flex items-center gap-1 text-sm font-medium text-slate-600">
-                Riesgo de atraso formal en los próximos 60 días <InfoTip termino="atraso_formal" />
-              </div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-3xl font-semibold tracking-tight" style={{ color: COLOR_NIVEL[o.nivel as Nivel] }}>
-                  {NIVEL_TEXTO[o.nivel as Nivel]}
-                </span>
-                <span className="num text-lg font-medium text-slate-700">{fmtPct(o.score)}</span>
-                <InfoTip termino="probabilidad" />
-              </div>
-              <div className="mt-1">
-                <VecesPromedio score={o.score} base={cal.data?.alerta_60d.tasa_base} />
-              </div>
-              <div className="mt-1 text-xs text-slate-500">Corte {fmtFecha(o.fecha_corte)}</div>
+      {vigente && (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <section className="tarjeta p-5 lg:col-span-2" aria-labelledby="t-razones">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="t-razones" className="font-display text-xl font-semibold text-tinta">
+                Por qué está en este nivel
+              </h2>
+              <button className="enlace text-sm" onClick={() => irA('factores')}>
+                Ver todas las razones
+              </button>
             </div>
-            <div>
-              <div className="mb-2 text-sm font-medium text-slate-600">Posición entre las obras evaluadas</div>
-              <EscalaRiesgo percentil={o.percentil} nivel={o.nivel} />
-            </div>
-            <div>
-              <div className="mb-2 text-sm font-medium text-slate-600">Confiabilidad de este nivel</div>
-              <ConfianzaNivel nivel={o.nivel} />
-            </div>
-          </div>
-          <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4">
-            <div className="text-sm font-medium text-slate-700">Principales factores que elevan el riesgo</div>
             {ex.isLoading ? (
-              <Cargando filas={2} />
+              <Cargando filas={3} />
             ) : suben.length ? (
-              <ul className="mt-1.5 grid gap-x-6 gap-y-1 text-sm text-slate-800 md:grid-cols-3">
+              <ol className="mt-4 grid gap-3 md:grid-cols-3">
                 {suben.slice(0, 3).map((f) => (
-                  <li key={f.feature} className="flex gap-2">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-alto" aria-hidden />
-                    {f.descripcion}
+                  <li key={f.feature} className="rounded-xl border border-alto/25 bg-alto-suave/40 p-4">
+                    <span className="grid size-9 place-items-center rounded-lg bg-alto/20 text-alto">
+                      <TrendingUp className="size-5" aria-hidden />
+                    </span>
+                    <p className="mt-2.5 text-sm leading-snug text-slate-900">{f.descripcion}</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" role="img" aria-label={`Peso relativo ${Math.round((100 * f.shap) / maxShap)} de 100`}>
+                      <div className="h-full rounded-full bg-alto" style={{ width: `${(100 * f.shap) / maxShap}%` }} />
+                    </div>
                   </li>
                 ))}
-              </ul>
+              </ol>
             ) : (
-              <p className="mt-1 text-sm text-slate-500">Ningún factor eleva el riesgo por encima del promedio.</p>
+              <p className="mt-3 text-sm text-slate-500">Ninguna señal eleva el riesgo por encima del promedio.</p>
             )}
-            <button className="enlace mt-2 text-sm" onClick={() => setTab('factores')}>
-              Ver todos los factores y la evidencia
-            </button>
-          </div>
-        </section>
-      ) : (
-        <div className="tarjeta flex flex-wrap items-center gap-3 p-4 text-sm text-slate-700">
-          <CalendarDays className="size-5 text-slate-400" />
-          <span className="flex-1">
-            Esta obra no tiene una predicción vigente
-            {o.fecha_atraso ? `: ya registró el atraso formal el ${fmtFecha(o.fecha_atraso)}` : ' (culminada, con contrato resuelto o sin registros recientes)'}. Se muestra su historial para
-            auditar las estimaciones pasadas.
-          </span>
+            <p className="mt-3 text-xs text-slate-500">Son señales asociadas al atraso en obras pasadas, no causas comprobadas.</p>
+          </section>
+          <section className="tarjeta p-5" aria-labelledby="t-acierto">
+            <h2 id="t-acierto" className="font-display text-xl font-semibold text-tinta">
+              ¿Qué tan seguido acierta?
+            </h2>
+            {confianza && cal.data ? (
+              <>
+                <Cuadricula100
+                  className="mt-4"
+                  de={Math.round(100 * confianza.tasa_observada)}
+                  color={COLOR_NIVEL[o.nivel as Nivel]}
+                  etiqueta={`${Math.round(100 * confianza.tasa_observada)} de cada 100 obras en este nivel se atrasaron`}
+                />
+                <p className="mt-3 text-sm text-slate-700">
+                  <b className="num text-white">{Math.round(100 * confianza.tasa_observada)} de cada 100</b> obras en riesgo {NIVEL_TEXTO[o.nivel as Nivel].toLowerCase()} se atrasaron. Al azar:{' '}
+                  <span className="num">{Math.round(100 * cal.data.alerta_60d.tasa_base)}</span>.
+                </p>
+              </>
+            ) : (
+              <Cargando filas={2} />
+            )}
+          </section>
         </div>
       )}
 
-      <Tabs.Root value={tab} onValueChange={setTab}>
+      {ib?.avance_fisico_programado != null && (
+        <section className="tarjeta p-5" aria-labelledby="t-avance">
+          <h2 id="t-avance" className="font-display text-xl font-semibold text-tinta">
+            Avance de la obra
+          </h2>
+          <p className="mb-4 text-xs text-slate-500">Según INFOBRAS (Contraloría)</p>
+          <Avance programado={ib.avance_fisico_programado} real={ib.avance_fisico_real} />
+          {ib.existe_paralizacion && <p className="mt-3 rounded-lg bg-alto-suave px-3 py-2 text-sm font-semibold text-alto">Registrada como paralizada{ib.causal_paralizacion ? `: ${ib.causal_paralizacion}` : ''}.</p>}
+        </section>
+      )}
+      <GaleriaInfobras codigo={codigoIb} libres={fotos} />
+
+      <Tabs.Root value={tab} onValueChange={setTab} id="secciones-ficha" className="scroll-mt-24">
         <Tabs.List className="pestanas" aria-label="Secciones de la ficha">
           <Tabs.Trigger value="factores" className="pestana">
-            Factores y evidencia
+            <ListChecks className="size-4" aria-hidden /> Razones
           </Tabs.Trigger>
           <Tabs.Trigger value="evolucion" className="pestana">
-            Evolución del riesgo
+            <LineIcon className="size-4" aria-hidden /> Evolución
           </Tabs.Trigger>
           <Tabs.Trigger value="asientos" className="pestana">
-            Cuaderno de obra
+            <NotebookPen className="size-4" aria-hidden /> Cuaderno
           </Tabs.Trigger>
           <Tabs.Trigger value="datos" className="pestana">
-            Datos de la obra
+            <Database className="size-4" aria-hidden /> Datos
+          </Tabs.Trigger>
+          <Tabs.Trigger value="preguntar" className="pestana">
+            <MessageCircleQuestion className="size-4" aria-hidden /> Preguntar
           </Tabs.Trigger>
           <Tabs.Trigger value="revision" className="pestana">
-            Revisión del analista
+            <ShieldCheck className="size-4" aria-hidden /> Revisión
           </Tabs.Trigger>
         </Tabs.List>
         <div className="pt-4">
@@ -197,6 +294,9 @@ export default function ObraDetalle() {
           </Tabs.Content>
           <Tabs.Content value="datos">
             <DatosObra d={d.data!} />
+          </Tabs.Content>
+          <Tabs.Content value="preguntar">
+            <Asistente cuadernoId={id} prefijo="obra" sugerencias={PREGUNTAS_OBRA} />
           </Tabs.Content>
           <Tabs.Content value="revision">
             {ex.data ? <Revision cuadernoId={id} fechaCorte={ex.data.prediccion.fecha_corte} /> : <Vacio titulo="Sin predicción para revisar" />}
@@ -225,7 +325,7 @@ function FactoresEvidencia({ ex, loading, error, preds, pid, setSel }: { ex?: Ex
       <select className="entrada min-w-0 max-w-full truncate" value={pid ?? ''} onChange={(e) => setSel(Number(e.target.value))} aria-label="Corte de la predicción">
         {[...preds].reverse().map((x) => (
           <option key={x.prediccion_id} value={x.prediccion_id}>
-            {fmtMes(x.fecha_corte)} · riesgo {NIVEL_TEXTO[x.nivel].toLowerCase()} ({fmtPct(x.score)}){x.tipo === 'vigente' ? ' · vigente' : ''}
+            {fmtMes(x.fecha_corte)} · riesgo {NIVEL_TEXTO[x.nivel].toLowerCase()} ({fmtPct(x.score)}){x.tipo === 'vigente' ? ' · último corte publicado' : ''}
           </option>
         ))}
       </select>
@@ -242,7 +342,7 @@ function FactoresEvidencia({ ex, loading, error, preds, pid, setSel }: { ex?: Ex
         >
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <NivelBadge nivel={p.nivel} score={p.score} />
-            <span>{p.tipo === 'vigente' ? 'Predicción vigente' : 'Predicción histórica (solo con datos de esa fecha)'}</span>
+            <span>{p.tipo === 'vigente' ? 'Predicción del último corte publicado' : 'Predicción histórica (solo con datos de esa fecha)'}</span>
             {p.y_observado !== null && (
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.y_observado ? 'bg-alto-suave text-alto' : 'bg-bajo-suave text-bajo'}`}>
                 Resultado: {p.y_observado ? 'sí hubo atraso formal en los 60 días' : 'no hubo atraso formal en los 60 días'}
@@ -302,7 +402,7 @@ function ListaEvidencia({ items }: { items: Evidencia[] }) {
   return (
     <ul className="space-y-2">
       {items.map((e, i) => (
-        <li key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+        <li key={i} className="rounded-lg border border-linea p-3 text-sm">
           <div className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-500">
             <span className="font-medium text-slate-700">{e.fuente === 'ASIENTO' ? `Asiento N° ${e.nro_asiento}` : (FUENTE_EVIDENCIA[e.fuente] ?? e.fuente)}</span>
             {e.tipo && <span>{e.tipo}</span>}
@@ -385,7 +485,7 @@ function Evolucion({ r, loading, fechaAtraso }: { r?: Riesgo; loading: boolean; 
                 {modelo.data && (
                   <ReferenceLine y={100 * modelo.data.umbral_alerta} stroke={COLOR_NIVEL.ALTO} strokeDasharray="5 4" label={{ value: 'umbral de riesgo alto', fontSize: 12, fill: COLOR_NIVEL.ALTO, position: 'insideTopLeft' }} />
                 )}
-                {onset && <ReferenceLine x={onset} stroke="#334155" strokeWidth={1.5} label={{ value: 'atraso formal registrado', fontSize: 12, fill: '#334155', position: 'insideTopRight' }} />}
+                {onset && <ReferenceLine x={onset} stroke="#9aacbe" strokeWidth={1.5} label={{ value: 'atraso formal registrado', fontSize: 12, fill: '#9aacbe', position: 'insideTopRight' }} />}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -409,10 +509,10 @@ function Evolucion({ r, loading, fechaAtraso }: { r?: Riesgo; loading: boolean; 
         {(r?.eventos ?? []).length === 0 ? (
           <p className="text-sm text-slate-500">Sin hitos registrados.</p>
         ) : (
-          <ol className="relative space-y-3 border-l border-slate-200 pl-4">
+          <ol className="relative space-y-3 border-l border-linea pl-4">
             {r!.eventos.map((e, i) => (
               <li key={i} className="text-sm">
-                <span className={`absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-2 ring-white ${HITOS_CRITICOS.includes(e.tipo_std) ? 'bg-alto' : 'bg-slate-300'}`} />
+                <span className={`absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-2 ring-panel ${HITOS_CRITICOS.includes(e.tipo_std) ? 'bg-alto' : 'bg-slate-300'}`} />
                 <div className="text-xs text-slate-500">
                   {fmtFecha(e.fecha)} · asiento N° {e.nro_asiento}
                 </div>
@@ -465,7 +565,7 @@ function DatosObra({ d }: { d: Detalle }) {
           <ul className="space-y-2">
             {d.enlaces.filter((e) => urlSegura(e.url)).map((e) => (
               <li key={e.url}>
-                <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
+                <a href={urlSegura(e.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg border border-linea px-3 py-2 text-sm text-slate-700 hover:border-marca-200 hover:bg-marca-50">
                   {e.fuente}
                   <ExternalLink className="size-4 text-slate-400" />
                 </a>
@@ -504,7 +604,7 @@ function Revision({ cuadernoId, fechaCorte }: { cuadernoId: string; fechaCorte: 
           titulo="Ingrese como analista para registrar una revisión"
           texto="La consulta es pública; registrar si una alerta fue confirmada o descartada requiere una cuenta de analista y queda en el registro de auditoría."
           accion={
-            <Link to="/login" className="btn-primario">
+            <Link to="/ingresar" className="btn-primario">
               Ingresar
             </Link>
           }

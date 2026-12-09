@@ -61,7 +61,126 @@ suscripciones y auditoría, se puede reconstruir desde el pipeline.
 sigue respondiendo con los datos vigentes hasta el `COMMIT`. La medición de una recarga completa está en
 `artifacts/disponibilidad_durante_carga.json`.
 
-## 4. Alternativa gestionada
+## 3 bis. Asistente normativo (RAG/CRAG con GPU local)
+
+El asistente corre como **servicio aparte** en el equipo con GPU, porque la imagen de la API no incluye PyTorch ni el modelo
+de lenguaje. La API solo hace de *proxy*; si el servicio no está, la pantalla lo indica y el
+resto del sistema funciona igual.
+
+| Requisito | Valor verificado |
+|---|---|
+| GPU | NVIDIA con ≥ 8 GB (probado en RTX 4060 Ti 8 GB: 7,9 GB en uso con escritorio abierto, 86–90 W, 53–58 °C) |
+| Software | `pip install -r requirements.txt -r requirements-nlp.txt` (PyTorch con CUDA, transformers, bitsandbytes, pymupdf) |
+| Modelos | `Qwen/Qwen3-4B-Instruct-2507` (7,6 GB en disco en bf16; se cuantiza a 4 bits al cargar) y `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` en la caché de Hugging Face |
+| Corpus | `python -m sato.pipeline normativa` → `data/rag/normativa_fragmentos.parquet` |
+
+```powershell
+$env:SATO_DATA = "C:\ruta\a\data"; $env:HF_HUB_OFFLINE = "1"
+python -m sato.rag.servicio
+```
+
+Escucha en `127.0.0.1:8001` (`SATO_ASISTENTE_HOST`, `SATO_ASISTENTE_PORT`); al iniciar carga el índice y el modelo (≈ 15 s).
+En `.env` se define `SATO_ASISTENTE_URL=http://host.docker.internal:8001` (API en Docker; verificado el 08-12-2026 con Docker
+Desktop: el contenedor alcanza un servicio del anfitrión ligado a 127.0.0.1) o `http://127.0.0.1:8001` (API sin Docker).
+
+**Controles:** la API admite 2 consultas simultáneas (429 si hay más) y corta a `SATO_ASISTENTE_TIMEOUT` (180 s); nginx limita
+`/api/v1/asistente/consultar` a 6 por minuto por IP con un tiempo de espera propio de 200 s. Cada consulta queda en
+`auditoria` (acción `ASISTENTE_CONSULTA`, sin el texto de la respuesta). Umbrales del CRAG: `SATO_CRAG_ALTO` (0,7),
+`SATO_CRAG_BAJO` (0,3), `SATO_CRAG_ALCANCE` (0,3, ajustado en la partición de desarrollo).
+
+**No exponer el puerto 8001 a la red:** el servicio no autentica; solo debe escuchar en la interfaz local.
+
+## 4. Vercel sin costo (rama `v2`): serverless + Neon + lakehouse en GitHub Releases
+
+Arquitectura del despliegue:
+
+```
+navegador ──> Vercel CDN (web/dist, React)
+          └─> /api/* ──> función Python (api/index.py = sato.api.main:app)
+                          ├─ Neon PostgreSQL (capa Free): obras, predicciones, explicaciones, cartera, usuarios, auditoría
+                          ├─ DuckDB + HTTP por rango ──> GitHub Release `lake-2026-08-31` (Parquet, 425 MB):
+                          │     asientos (2,4 M), evidencia, SIAF mensual, fichas INFOBRAS
+                          └─ Gemini API (asistente; caché y cuota por IP en Neon)
+pipeline, entrenamiento y servicio con GPU: fuera de Vercel (equipo local)
+```
+
+¿Por qué esta arquitectura?
+
+- La base completa ocupa unos 12 GB, y la capa gratuita de Neon admite 1 GB por proyecto.
+- Las cuatro tablas voluminosas, exportadas a Parquet ordenado por la clave de consulta, ocupan 425 MB.
+- Un Release de GitHub admite archivos de hasta 2 GiB y entrega rangos HTTP.
+- DuckDB lee solo el pie del archivo y los grupos de filas de la obra consultada. La paridad con PostgreSQL está verificada: consultas idénticas salvo la búsqueda de texto, que en el lake es por subcadena sin tildes.
+- La API no cambia: sin `SATO_LAKE_URL`, todo se lee de PostgreSQL, como en Docker.
+
+Variables de entorno del proyecto (Production):
+
+| Variable | Valor |
+|---|---|
+| `DATABASE_URL_UNPOOLED` | La crea la integración de Neon. Se usa la conexión directa porque admite `statement_timeout` |
+| `SATO_ENV` | `prod` |
+| `SATO_JWT_SECRET` | 48 bytes aleatorios. Se generan y se cargan sin mostrarlos: `python -c "import secrets;print(secrets.token_urlsafe(48))" \| vercel env add SATO_JWT_SECRET production` |
+| `SATO_CORS_ORIGINS`, `SATO_BASE_URL` | El dominio de producción (`https://<proyecto>.vercel.app`) |
+| `SATO_LAKE_URL` | `https://github.com/OwerLopez/sato_peru_2026/releases/download/lake-2026-08-31` |
+| `SATO_LLM_PROVEEDOR` | `gemini` |
+| `GEMINI_API_KEY` | La clave del titular. La agrega él mismo: `vercel env add GEMINI_API_KEY production` |
+| `SATO_IP_HEADER` | `x-real-ip` (Vercel reescribe la cabecera con la IP del cliente) |
+
+Carga de los datos en Neon. Se cargan todas las tablas salvo las cuatro del lake (`asiento`, `evidencia`, `siaf_mensual`,
+`infobras_obra`), `mef_seguimiento` (no la usa la API) y las de datos personales u operación local (`usuario`, `suscripcion`,
+`auditoria`, `envio_correo`, `revision_alerta`). `NEON_URL` es la cadena `DATABASE_URL_UNPOOLED` del proyecto: la conexión
+con pgbouncer rechaza las opciones de sesión de `pg_restore`.
+
+```bash
+# 1. Volcado desde la base local (PostgreSQL 16)
+pg_dump -n sato --schema-only --no-owner --no-privileges -f neon_schema.sql "$LOCAL_URL"
+pg_dump -n sato --data-only -Fc --no-owner \
+  -T sato.asiento -T sato.evidencia -T sato.siaf_mensual -T sato.infobras_obra -T sato.mef_seguimiento \
+  -T sato.usuario -T sato.suscripcion -T sato.auditoria -T sato.envio_correo -T sato.revision_alerta \
+  -T sato.asistente_cache -T sato.asistente_uso -f neon_data.dump "$LOCAL_URL"
+
+# 2. Carga en Neon
+psql "$NEON_URL" -c "create extension if not exists pg_trgm; create extension if not exists unaccent;"
+psql "$NEON_URL" -v ON_ERROR_STOP=1 -f neon_schema.sql
+psql "$NEON_URL" -v ON_ERROR_STOP=1 -f db/migrations/004_asistente_nube.sql
+pg_restore --no-owner --no-privileges -d "$NEON_URL" neon_data.dump
+psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; refresh materialized view sato.cartera_riesgo_vigente; refresh materialized view sato.perfil_actor; analyze;"
+# Base Neon ya cargada antes de la migracion 005 (perfiles de entidades y contratistas): aplicarla una sola vez
+# psql "$NEON_URL" -v ON_ERROR_STOP=1 -c "set search_path to sato, public" -f db/migrations/005_perfiles_actor.sql
+```
+
+**Publicación mensual sin asistencia (recomendada).** Tras `scripts/reentrenar.ps1`, desde `implementacion`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\publicar_produccion.ps1
+```
+
+El script (`sato/serving/publicar.py`) hace todo lo de esta sección y lo deja registrado en `logs\publicar_<fecha>.log`:
+
+1. Lee `DATABASE_URL_UNPOOLED` con `vercel env pull` a un archivo temporal. Nunca la imprime y borra el archivo al terminar.
+2. Exporta el lakehouse a `data/lake` (también lo usa la API local) y lo sube al Release `lake-<corte>`.
+3. Respalda Neon completo en `data/respaldos/neon_<fecha>.dump`.
+4. Aplica en Neon las migraciones pendientes. Registra 001 a 005 como base si falta `public.schema_migrations`.
+5. Reemplaza las tablas de datos en una sola transacción (`TRUNCATE` + `COPY`). Si algo falla, Neon queda exactamente como estaba. Usuarios, suscripciones, auditoría, revisiones y la caché del asistente no se tocan.
+6. Compara los conteos local y Neon.
+7. Actualiza `SATO_LAKE_URL` y `SATO_INFOBRAS_PORTAL=0` en Vercel, despliega producción y comprueba la API publicada.
+
+`SATO_INFOBRAS_PORTAL=0`: el portal de INFOBRAS no responde a servidores fuera del Perú. Producción sirve la copia de las galerías que guarda el equipo local (`python -m sato.services.galerias`, incluido en `reentrenar.ps1`), con la huella de las fotos de las obras en riesgo alto para el veredicto.
+
+Procedimiento manual equivalente para el lakehouse:
+
+```bash
+python -m sato.lake.exportar <carpeta>                       # Parquet ordenados + manifest.json
+gh release create lake-AAAA-MM-DD --target v2 <carpeta>/*    # y SATO_LAKE_URL apunta al nuevo Release
+```
+
+Límites que hay que conocer:
+
+- **Uso no comercial.** El plan Hobby de Vercel es solo para uso no comercial. Para vender el servicio hace falta el plan Pro, o volver al despliegue con Docker (sección 2).
+- **Cuota del asistente.** Gemini en capa gratuita tiene un límite diario de solicitudes por proyecto. SATO usa 2 o 3 llamados por pregunta nueva y ninguno para las que están en caché.
+- **Primera consulta.** La primera consulta de una función fría descarga la extensión `httpfs` de DuckDB, por eso la API de esa consulta tarda algunos segundos más.
+
+## 4 bis. Alternativa gestionada con contenedores
+
 
 * Frontend estático (`web/dist`) en un CDN con reglas de proxy de `/api` al servicio de la API (mismo origen).
 * API: la imagen `docker/api.Dockerfile` corre en cualquier servicio de contenedores (`SATO_DATABASE_URL`, `SATO_JWT_SECRET`,

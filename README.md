@@ -7,6 +7,11 @@ ciudadano pueda verificarla.
 
 Tesis de Ingeniería de Sistemas — Universidad Nacional de San Agustín de Arequipa (UNSA).
 
+**Versión en línea:** <https://sato-peru.vercel.app> (rama `v2`). Incluye a **Amauta**, el asistente normativo flotante que
+responde con citas a la Ley 32069, su reglamento y el reglamento de la Ley 30225, y se abstiene cuando no hay sustento.
+Arquitectura del despliegue, costos y límites en [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §4; evaluación del asistente en
+[`docs/AI_EVALUATION.md`](docs/AI_EVALUATION.md); estado verificado en [`docs/AUDIT_FINAL.md`](docs/AUDIT_FINAL.md).
+
 > Las estimaciones son probabilísticas y sirven para **priorizar la supervisión**. No determinan responsabilidades de ninguna
 > entidad, funcionario o contratista.
 
