@@ -72,3 +72,4 @@ htmlcov/
 .env*
 !.env.example
 artifacts/rag/parcial_*.jsonl
+logs/

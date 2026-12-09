@@ -1,0 +1,34 @@
+# Recarga de datos, reentrenamiento y carga en la base, sin depender de Claude.
+# Uso (desde la carpeta implementacion):  powershell -ExecutionPolicy Bypass -File .\scripts\reentrenar.ps1
+# Deja todo en logs\reentrenar_<fecha>.log y se detiene en el primer paso que falle.
+$ErrorActionPreference = 'Continue'  # el registro de Python sale por stderr: se decide por el codigo de salida
+$raiz = Split-Path -Parent $PSScriptRoot
+Set-Location $raiz
+$envFile = 'C:\Users\User\Documentos\PROYECTO GPS\.env'
+if (Test-Path $envFile) {
+    foreach ($l in Get-Content $envFile) {
+        if ($l -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$') {
+            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim('"').Trim("'"), 'Process')
+        }
+    }
+}
+Remove-Item Env:SATO_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+$env:SATO_DATABASE_URL = "postgresql+psycopg://$($env:POSTGRES_USER):$($env:POSTGRES_PASSWORD)@127.0.0.1:5432/$($env:POSTGRES_DB)"
+$env:SATO_DATA = 'C:\Users\User\Documentos\PROYECTO GPS\data'
+$env:SATO_LAKE_URL = 'C:/Users/User/Documentos/PROYECTO GPS/data/lake'
+$env:PYTHONIOENCODING = 'utf-8'
+New-Item -ItemType Directory -Force logs | Out-Null
+$log = "logs\reentrenar_$(Get-Date -Format yyyyMMdd_HHmm).log"
+$py = '.\.venv\Scripts\python.exe'
+
+function Invoke-Paso($nombre, [string[]]$argumentos) {
+    Write-Host "`n=== $nombre ($(Get-Date -Format HH:mm)) ===" -ForegroundColor Yellow
+    "=== $nombre $(Get-Date -Format s) ===" | Add-Content $log
+    & $py @argumentos 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Write-Host "FALLO: $nombre (codigo $LASTEXITCODE). Revise $log" -ForegroundColor Red; exit $LASTEXITCODE }
+}
+
+Invoke-Paso 'Pipeline completo: descarga, limpieza, entrenamiento y estimaciones' @('-m', 'sato.pipeline', 'all')
+Invoke-Paso 'Carga en PostgreSQL y migraciones (incluye 006)' @('-m', 'sato.serving.load_db')
+Invoke-Paso 'Pruebas del backend' @('-m', 'pytest', 'tests', '-q', '-p', 'no:cacheprovider', '--ignore=tests/e2e')
+Write-Host "`nListo. Registro completo en $log" -ForegroundColor Green
