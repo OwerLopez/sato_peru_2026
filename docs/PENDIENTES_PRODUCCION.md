@@ -23,7 +23,7 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
    powershell -ExecutionPolicy Bypass -File .\scriptseentrenar.ps1
    powershell -ExecutionPolicy Bypass -File .\scripts\publicar_produccion.ps1
    ```
-   Si un paso falla, `reentrenar.ps1 -Pasos <paso>,<siguientes>` retoma sin volver a descargar. La grilla experimental (`experiments`) y los embeddings se recalculan solo cuando se quiera revalidar los modelos: el modelo publicado usa los hiperparámetros ya validados.
+   Si un paso falla, `reentrenar.ps1 -Pasos <paso>,<siguientes>` retoma sin volver a descargar. La grilla experimental (`experiments`) se recalcula solo cuando se quiera revalidar los modelos: el modelo publicado usa los hiperparámetros ya validados. Los embeddings sí hacen falta, porque el modelo usa el texto de los asientos nuevos.
 2. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
 
 ## Verificación local
