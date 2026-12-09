@@ -10,6 +10,7 @@ import { Ilustracion } from '../components/Ilustraciones'
 import { Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components/Visual'
 import { FondoObra, GaleriaInfobras } from '../components/FotosObra'
 import { TerminoObra } from '../components/Impacto'
+import { VeredictoObra } from '../components/Veredicto'
 import { fotosDeObra } from '../lib/fotos'
 import { CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
@@ -212,6 +213,8 @@ export default function CarteraDetalle() {
           </section>
         </div>
       )}
+
+      <VeredictoObra codigo={o.codigo_infobras} />
 
       {activa && <TerminoObra codigo={o.codigo_infobras} />}
 

@@ -50,7 +50,8 @@ def _rutas_frontend() -> set[str]:
         for m in re.finditer(r"[`'](?:\$\{API\}|/api/v1)(/[^`'?\"]*)", s):
             rutas.add(m.group(1))
     # la cadena de consulta (${qs(...)}) no forma parte de la ruta; los segmentos ${...} son parametros
-    return {re.sub(r"\$\{[^}]+\}", "{p}", r.split("${qs")[0]).rstrip("/") for r in rutas}
+    # una variable final pegada a la ruta (sin "/" delante, p. ej. `zona.pdf${q}`) tambien es la cadena de consulta
+    return {re.sub(r"\$\{[^}]+\}", "{p}", re.sub(r"(?<!/)\$\{[^}]+\}$", "", r.split("${qs")[0])).rstrip("/") for r in rutas}
 
 
 def test_el_frontend_solo_llama_rutas_existentes(api_client):

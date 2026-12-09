@@ -42,6 +42,7 @@ from sato.api.routes import (
     radar,
     simulador,
     sistema,
+    veredicto,
 )
 from sato.api.security import client_ip
 from sato.api.settings import get_settings
@@ -141,5 +142,5 @@ def ready():
     return {"status": "ready", "modelo": m[0], "corte_datos": str(corte)}
 
 
-for r in (actores.router, asistente.router, radar.router, cartera.router, impacto.router, simulador.router, analista.router, informe_zona.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
+for r in (actores.router, asistente.router, radar.router, cartera.router, impacto.router, simulador.router, analista.router, veredicto.router, informe_zona.router, informe.router, sistema.router, obras.router, alertas.router, estadisticas.router, auth.router):
     app.include_router(r, prefix="/api/v1")

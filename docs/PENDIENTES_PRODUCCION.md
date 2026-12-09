@@ -11,6 +11,8 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
 - Simulador «¿y si…?» antes de firmar. Validado en obras desde 2021: AUC 0,70; Brier 0,219 frente a 0,250 usando solo la tasa del país.
 - Amauta analista: preguntas sobre las obras, respondidas con consultas fijas.
 - Caché persistente de las galerías (migración 006).
+- Veredicto por obra de INFOBRAS (`/cartera/{codigo}/veredicto` y `/cartera/{codigo}/informe.pdf`). Une el riesgo y sus razones, el término probable, el costo del atraso, las paralizaciones, las fotos repetidas (comparadas en el servidor) y la entidad y el contratista, con acciones recomendadas. Se muestra en la ficha de la obra.
+- La descarga no se detiene si una fuente retira un archivo: usa la copia local y lo deja en el registro.
 - Pruebas: pytest, vitest y e2e.
 
 ## Pendiente (lo más importante primero)
@@ -23,11 +25,10 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
    .\.venv\Scripts\python -m sato.pipeline all
    .\.venv\Scripts\python -m sato.serving.load_db
    ```
-2. **Veredicto por obra de INFOBRAS.** Hoy el PDF por obra existe solo para las obras con cuaderno digital. Falta un informe por obra de la cartera que una riesgo, término probable, costo del atraso, fotos repetidas, entidad y contratista en una sola conclusión, con la ruta `/cartera/{codigo}/informe-pdf`.
-3. **Avisos automáticos.** Enviar un correo a los suscriptores cuando una obra suba a riesgo alto tras cada recarga.
-4. **Rendimiento.** El fragmento del mapa pesa 1 MB, que es casi todo MapLibre; ya se carga solo en `/panel`. Falta separarlo en su propio fragmento (`build.rolldownOptions.output.codeSplitting`) para aprovechar la caché del navegador.
-5. **Fusionar y desplegar.** Abrir un PR de `audit/transformacion-integral` hacia `main`, fusionarlo y desplegar con `scripts/publicar.ps1`. En el servidor hay que aplicar la migración 006 (la aplica `load_db`).
-6. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
+2. **Avisos automáticos.** Enviar un correo a los suscriptores cuando una obra suba a riesgo alto tras cada recarga.
+3. **Rendimiento.** El fragmento del mapa pesa 1 MB, que es casi todo MapLibre; ya se carga solo en `/panel`. Falta separarlo en su propio fragmento (`build.rolldownOptions.output.codeSplitting`) para aprovechar la caché del navegador.
+4. **Fusionar y desplegar.** Abrir un PR de `audit/transformacion-integral` hacia `main`, fusionarlo y desplegar con `scripts/publicar.ps1`. En el servidor hay que aplicar la migración 006 (la aplica `load_db`).
+5. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
 
 ## Verificación local
 Desde `implementacion` y luego desde `web`:
