@@ -3,7 +3,7 @@
 #   pip install torch                                                       (CPU)
 sentence-transformers==6.1.0
 # Asistente RAG/CRAG (sato/rag): extracción de la normativa y modelo de lenguaje local en 4 bits
-pymupdf==1.28.2
+pymupdf==2.2
 transformers==5.17.0
 accelerate==1.16.0
 bitsandbytes==0.50.2
