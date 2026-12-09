@@ -538,7 +538,7 @@ export default function Landing() {
   const r = useQuery({ queryKey: ['resumen', null], queryFn: () => api<Resumen>('/resumen') })
   const radar = useQuery({ queryKey: ['radar-portada'], queryFn: () => api<{ items: ItemRadar[] }>('/radar/cuaderno?nivel=ALTO&limite=14') })
   return (
-    <div className="portada min-h-screen">
+    <main id="contenido" className="portada min-h-screen">
       <Portada r={r.data} radar={radar.data?.items ?? []} />
       <Bloque>
         <Problema />
@@ -548,6 +548,6 @@ export default function Landing() {
         <Amauta />
         <Cierre r={r.data} />
       </Bloque>
-    </div>
+    </main>
   )
 }

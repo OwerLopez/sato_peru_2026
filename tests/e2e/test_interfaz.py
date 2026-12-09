@@ -28,7 +28,8 @@ def _arriba() -> bool:
 
 
 pytestmark = pytest.mark.skipif(not _arriba(), reason=f"la plataforma no responde en {URL}")
-RUTAS = ["/", "/obras", "/cartera", "/comparador", "/laboratorio", "/fuentes", "/sistema", "/guia", "/suscribirse", "/login", "/buscar?q=colegio"]
+RUTAS = ["/", "/ingresar", "/panel", "/obras", "/cartera", "/comparador", "/laboratorio", "/fuentes", "/sistema", "/guia", "/suscribirse", "/buscar?q=colegio"]
+SIN_MENU = {"/", "/ingresar"}  # portada e ingreso no llevan el menú lateral
 
 
 @pytest.fixture(scope="module")
@@ -52,7 +53,10 @@ def pagina(navegador):
     ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE")
     pg = ctx.new_page()
     pg.errores = []  # type: ignore[attr-defined]
-    pg.on("console", lambda m: m.type == "error" and pg.errores.append(m.text))  # type: ignore[attr-defined]
+    # errores de la aplicación; las teselas de mapas de terceros que no existen (mar) no cuentan,
+    # pero cualquier recurso propio que falle sí
+    pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and pg.errores.append(m.text))  # type: ignore[attr-defined]
+    pg.on("response", lambda r: r.status >= 400 and r.url.startswith(URL) and pg.errores.append(f"{r.status} {r.url}"))  # type: ignore[attr-defined]
     pg.on("pageerror", lambda e: pg.errores.append(str(e)))  # type: ignore[attr-defined]
     yield pg
     ctx.close()
@@ -73,14 +77,14 @@ def test_cada_pantalla_carga_sin_errores(pagina, ruta):
 
 def test_panorama_muestra_datos_reales(pagina):
     # la cifra se compara con la API publica (datos cargados), no con un valor fijo
-    _ir(pagina, "/")
+    _ir(pagina, "/panel")
     resumen = pagina.request.get(URL + "/api/v1/resumen").json()
-    alto = resumen["consolidado"]["alto"]
+    alto = resumen["cuaderno"]["alto"]
     assert f"{alto:,}" in pagina.locator("main").inner_text()
 
 
 def test_busqueda_global_y_ficha_de_obra(pagina):
-    _ir(pagina, "/")
+    _ir(pagina, "/panel")
     pagina.get_by_label("Buscar obras").fill("puente")
     pagina.keyboard.press("Enter")
     pagina.wait_for_url(re.compile(r"/buscar\?q=puente"))
@@ -137,7 +141,7 @@ def test_ruta_inexistente(pagina):
 
 
 def test_enlace_para_saltar_al_contenido(pagina):
-    _ir(pagina, "/")
+    _ir(pagina, "/panel")
     pagina.keyboard.press("Tab")
     enlace = pagina.get_by_role("link", name="Saltar al contenido principal")
     assert enlace.is_visible()
@@ -146,7 +150,7 @@ def test_enlace_para_saltar_al_contenido(pagina):
 
 
 def test_controles_con_nombre_accesible(pagina):
-    for ruta in ("/", "/obras", "/sistema"):
+    for ruta in ("/", "/ingresar", "/panel", "/obras", "/sistema"):
         _ir(pagina, ruta)
         sin_nombre = pagina.evaluate("""() => [...document.querySelectorAll('button, a[href], input, select')]
             .filter(e => e.checkVisibility() && (!e.closest("details:not([open])") || e.closest("summary")))
@@ -168,6 +172,8 @@ def test_telefono_sin_desborde_horizontal(navegador, ruta):
         pg.goto(URL + ruta, wait_until="networkidle")
         pg.wait_for_selector("main h1")
         assert pg.evaluate("document.documentElement.scrollWidth") <= 375 + 1
+        if ruta in SIN_MENU:
+            return
         pg.get_by_role("button", name="Abrir menú").click()
         dialogo = pg.get_by_role("dialog")
         grupo = dialogo.get_by_role("button", name=re.compile("C.mo funciona"))
@@ -183,7 +189,7 @@ def test_panorama_a_320_px_y_ambito_movil(navegador):
     ctx = navegador.new_context(viewport={"width": 320, "height": 868}, is_mobile=True, has_touch=True, locale="es-PE")
     try:
         pg = ctx.new_page()
-        _ir(pg, "/")
+        _ir(pg, "/panel")
         assert pg.evaluate("document.documentElement.scrollWidth") <= 320
         boton = pg.get_by_role("button", name="Cambiar la zona del país")
         boton.tap()
@@ -219,9 +225,10 @@ def test_centro_de_control_paneles_desplegables(navegador):
     ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE")
     try:
         pg = ctx.new_page()
-        _ir(pg, "/?ambito=AREQUIPA")
+        _ir(pg, "/panel?ambito=AREQUIPA")
         pw.expect(pg.get_by_role("heading", name=re.compile("podrían atrasarse"))).to_be_visible()
-        izquierdo = pg.get_by_role("complementary", name="Qué ver")
+        izquierdo = pg.get_by_role("complementary", name="Resumen")
+        izquierdo.get_by_text("Qué ver en el mapa").click()
         derecho = pg.get_by_role("complementary", name="Análisis")
         izquierdo.get_by_role("button", name=re.compile("Contraloría")).click()
         pw.expect(izquierdo.get_by_role("button", name=re.compile("Contraloría"))).to_have_attribute("aria-pressed", "true")
@@ -236,3 +243,23 @@ def test_centro_de_control_paneles_desplegables(navegador):
         assert detalle.get_attribute("aria-expanded") != expandido
     finally:
         ctx.close()
+
+
+def test_portada_lleva_al_ingreso_y_al_centro_de_control(pagina):
+    _ir(pagina, "/")
+    pw.expect(pagina.get_by_role("heading", level=1)).to_contain_text("antes de que pase")
+    # la galería muestra fotos reales con su crédito
+    pagina.locator("#arequipa").scroll_into_view_if_needed()
+    pw.expect(pagina.locator("#arequipa figure img").first).to_be_visible()
+    assert pagina.locator("#arequipa figcaption a[href*='commons.wikimedia.org']").count() >= 5
+    pagina.get_by_role("link", name=re.compile("Entrar a SATO")).first.click()
+    pagina.wait_for_url(re.compile(r"/ingresar$"))
+    pagina.get_by_role("link", name=re.compile("Entrar sin cuenta")).click()
+    pagina.wait_for_url(re.compile(r"/panel$"))
+    pw.expect(pagina.get_by_role("heading", name=re.compile("podrían atrasarse"))).to_be_visible()
+    assert pagina.errores == []  # type: ignore[attr-defined]
+
+
+def test_ruta_login_antigua_redirige_al_ingreso(pagina):
+    pagina.goto(URL + "/login", wait_until="networkidle")
+    assert pagina.url.endswith("/ingresar")

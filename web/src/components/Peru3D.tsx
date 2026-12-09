@@ -29,6 +29,16 @@ export interface DatoDepartamento {
 
 const VISTA_PAIS = { center: [-74.6, -9.6] as [number, number], zoom: 4.75, pitch: 52, bearing: -14 }
 const ESTILO = 'https://tiles.openfreemap.org/styles/dark'
+// relieve abierto de Mapterhorn, pedido solo sobre el Perú (el proveedor no publica teselas de mar)
+const RELIEVE = {
+  type: 'raster-dem' as const,
+  tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
+  encoding: 'terrarium' as const,
+  tileSize: 512,
+  maxzoom: 12,
+  bounds: [-81.4, -18.4, -68.6, -0.03] as [number, number, number, number],
+  attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
+}
 
 const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -150,8 +160,8 @@ export default function Peru3D({
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
     m.on('error', () => undefined)
     m.on('load', () => {
-      m.addSource('relieve', { type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', tileSize: 256 })
-      m.addSource('sombra', { type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', tileSize: 256 })
+      m.addSource('relieve', RELIEVE)
+      m.addSource('sombra', RELIEVE)
       const primeraEtiqueta = m.getStyle().layers.find((l) => l.type === 'symbol')?.id
       m.addLayer(
         { id: 'sombra', type: 'hillshade', source: 'sombra', paint: { 'hillshade-shadow-color': '#020a12', 'hillshade-highlight-color': '#3a6d96', 'hillshade-accent-color': '#0c2a44', 'hillshade-exaggeration': 0.55 } },

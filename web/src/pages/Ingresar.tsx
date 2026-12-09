@@ -25,7 +25,7 @@ export default function Ingresar() {
   }, [])
 
   return (
-    <div className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
+    <main id="contenido" className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
       {/* foto real de una obra de Arequipa */}
       <div className="relative hidden overflow-hidden lg:block">
         <img src={urlFoto(FOTO)} alt={`${FOTO.titulo}, ${FOTO.lugar}`} style={{ objectPosition: FOTO.encuadre }} className="ken-burns absolute inset-0 h-full w-full object-cover" />
@@ -135,6 +135,6 @@ export default function Ingresar() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }
