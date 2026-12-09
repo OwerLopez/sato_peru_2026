@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { Asistente } from '../components/Asistente'
 import { EncabezadoPagina, Seccion } from '../components/ui'
 
@@ -9,6 +10,8 @@ const SUGERENCIAS = [
 ]
 
 export default function AsistentePagina() {
+  const [params] = useSearchParams()
+  const inicial = params.get('pregunta')?.slice(0, 500) || undefined
   return (
     <div className="space-y-5">
       <EncabezadoPagina ilustracion="ley"
@@ -16,7 +19,7 @@ export default function AsistentePagina() {
         descripcion="Pregunte con sus palabras. Amauta responde con la Ley 32069 y le muestra el artículo."
       />
       <Seccion titulo="Consultar la normativa">
-        <Asistente sugerencias={SUGERENCIAS} />
+        <Asistente sugerencias={SUGERENCIAS} inicial={inicial} />
       </Seccion>
     </div>
   )

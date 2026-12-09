@@ -281,3 +281,32 @@ def test_centro_de_control_a_pantalla_completa(navegador):
         pw.expect(pg.locator("aside").get_by_role("link", name=re.compile("Alertas de atraso")).first).to_be_visible()
     finally:
         ctx.close()
+
+
+def test_centro_de_control_resume_cada_seccion_y_resalta_la_zona(navegador):
+    ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE")
+    try:
+        pg = ctx.new_page()
+        _ir(pg, "/panel?ambito=AREQUIPA")
+        izq = pg.get_by_role("complementary", name="Resumen")
+        der = pg.get_by_role("complementary", name="Análisis")
+        # la obra en foco lleva a su ficha
+        pw.expect(izq.get_by_role("link", name=re.compile("Abrir la ficha"))).to_be_visible(timeout=15000)
+        for panel, titulo in ((izq, "Obras de la Contraloría"), (izq, "Quién construye"), (der, "Obras que más se atrasan"), (der, "¿Acierta el sistema?"), (der, "Datos al día")):
+            panel.get_by_text(titulo, exact=True).click()
+        pw.expect(der.get_by_role("link", name=re.compile("Cómo se comprobó"))).to_be_visible()
+        # volver a todo el país desde el mapa
+        pg.get_by_role("button", name=re.compile("Todo el Perú")).click()
+        pw.expect(izq).to_contain_text("Todo el Perú")
+    finally:
+        ctx.close()
+
+
+def test_pregunta_rapida_abre_el_asistente(pagina):
+    _ir(pagina, "/panel")
+    der = pagina.get_by_role("complementary", name="Análisis")
+    der.get_by_text("Preguntar a Amauta", exact=True).click()
+    der.get_by_label("Pregunta sobre la ley de contrataciones").fill("¿Qué penalidad hay por atraso?")
+    der.get_by_role("button", name="Preguntar a Amauta").click()
+    pagina.wait_for_url(re.compile(r"/asistente\?pregunta="))
+    pw.expect(pagina.locator("main h1")).to_contain_text("Amauta")

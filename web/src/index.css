@@ -382,3 +382,31 @@ body.modo-mapa .app-raiz :is(aside, header, footer, .interactivo, [role="dialog"
 @keyframes foto-entra { from { opacity: 0; filter: blur(8px); } }
 .foto-entra { animation: foto-entra 1.4s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .foto-entra { animation: none; } }
+
+/* nombre del departamento elegido, flotando sobre su bloque */
+.marca-bloque {
+  display: block;
+  pointer-events: none;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(6, 17, 29, 0.82);
+  border: 1px solid rgba(245, 183, 0, 0.6);
+  color: #ffd24d;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 30px -6px rgba(245, 183, 0, 0.7);
+  animation: subir-entrada 0.9s 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) { .marca-bloque { animation: none; } }
+
+/* obra en foco: barra que avanza mientras se muestra cada obra */
+@keyframes barra-foco { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.barra-foco { animation: barra-foco 9s linear both; }
+@media (prefers-reduced-motion: reduce) { .barra-foco { animation: none; } }
+
+/* al cambiar de zona, el resumen se renueva con un destello breve */
+@keyframes cambio-zona { 0% { opacity: 0; transform: translateY(10px); box-shadow: inset 0 0 0 999px rgba(245, 183, 0, 0.1); } 100% { opacity: 1; transform: none; box-shadow: inset 0 0 0 999px rgba(245, 183, 0, 0); } }
+.cambio-zona { animation: cambio-zona 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cambio-zona { animation: none; } }

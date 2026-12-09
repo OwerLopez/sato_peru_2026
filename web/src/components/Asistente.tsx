@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, BookOpenCheck, ChevronDown, ExternalLink, FileText, Loader2, MessageSquareText, ShieldCheck } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, useEffect, useRef } from 'react'
 import { api, ApiError, fmtFecha } from '../api'
 import { textoPrivacidad, useEstadoAsistente } from '../lib/asistente'
 import { ErrorMsg } from './ui'
@@ -166,8 +166,8 @@ export function Resultado({ r, prefijo }: { r: RespuestaAsistente; prefijo: stri
 }
 
 
-export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuadernoId?: string; sugerencias: string[]; prefijo?: string }) {
-  const [pregunta, setPregunta] = useState('')
+export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis', inicial }: { cuadernoId?: string; sugerencias: string[]; prefijo?: string; inicial?: string }) {
+  const [pregunta, setPregunta] = useState(inicial ?? '')
   const [regimen, setRegimen] = useState<Regimen | ''>('')
   const estado = useEstadoAsistente()
   const m = useMutation({
@@ -181,6 +181,13 @@ export function Asistente({ cuadernoId, sugerencias, prefijo = 'asis' }: { cuade
     e?.preventDefault()
     if (p.trim().length >= 5) m.mutate(p.trim())
   }
+  // pregunta que llega desde el centro de control: se envía una vez, cuando el asistente está disponible
+  const enviada = useRef(false)
+  useEffect(() => {
+    if (!inicial || enviada.current || !estado.data?.disponible) return
+    enviada.current = true
+    if (inicial.trim().length >= 5) m.mutate(inicial.trim())
+  }, [inicial, estado.data, m])
   const noDisponible = (estado.data && !estado.data.disponible) || estado.isError
   const motivo = estado.data?.detalle ?? 'El asistente no está disponible en este momento.'
 

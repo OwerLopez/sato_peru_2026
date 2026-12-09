@@ -40,6 +40,24 @@ const RELIEVE = {
   attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
 }
 
+// límites de los 25 departamentos (Natural Earth, dominio público), simplificados para la web
+const URL_DEPTOS = `${import.meta.env.BASE_URL}geo/peru-departamentos.geojson`
+type Geo = { type: 'FeatureCollection'; features: { properties: { nombre: string }; geometry: { type: string; coordinates: unknown } }[] }
+
+function limites(geo: Geo | null, clave: string): [number, number, number, number] | null {
+  const f = geo?.features.find((x) => x.properties.nombre === clave)
+  if (!f) return null
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90
+  const recorrer = (c: unknown): void => {
+    if (Array.isArray(c) && typeof c[0] === 'number') {
+      const [x, y] = c as [number, number]
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+    } else if (Array.isArray(c)) c.forEach(recorrer)
+  }
+  recorrer(f.geometry.coordinates)
+  return [x0, y0, x1, y1]
+}
+
 const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function cuadrado([lon, lat]: [number, number], r: number) {
@@ -129,6 +147,9 @@ export default function Peru3D({
   const [listo, setListo] = useState(false)
   const [falla, setFalla] = useState(false)
   const marcadores = useRef<maplibregl.Marker[]>([])
+  const geo = useRef<Geo | null>(null)
+  const [geoListo, setGeoListo] = useState(false)
+  const etiqueta = useRef<maplibregl.Marker | null>(null)
   const cb = useRef({ alElegirDepartamento, alAbrirObra })
   cb.current = { alElegirDepartamento, alAbrirObra }
   const huecoRef = useRef(hueco)
@@ -169,6 +190,59 @@ export default function Peru3D({
       )
       m.setTerrain({ source: 'relieve', exaggeration: 1.5 })
       m.setSky({ 'sky-color': '#0b2236', 'horizon-color': '#173a5a', 'fog-color': '#081726', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4 })
+
+      m.addSource('deptos', { type: 'geojson', data: URL_DEPTOS, promoteId: 'nombre' })
+      // el resto del país se oscurece cuando se elige un departamento
+      m.addLayer({ id: 'deptos-velo', type: 'fill', source: 'deptos', paint: { 'fill-color': '#020a12', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 900 } } })
+      // al pasar el cursor, el departamento se ilumina
+      m.addLayer({
+        id: 'deptos-hover',
+        type: 'fill',
+        source: 'deptos',
+        paint: { 'fill-color': '#f5b700', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.14, 0] },
+      })
+      m.addLayer({ id: 'deptos-borde', type: 'line', source: 'deptos', paint: { 'line-color': '#9fc3e0', 'line-opacity': 0.28, 'line-width': 0.8 } })
+      // el departamento elegido: un bloque que se levanta con su silueta real
+      m.addLayer({
+        id: 'depto-bloque',
+        type: 'fill-extrusion',
+        source: 'deptos',
+        filter: ['==', ['get', 'nombre'], ''],
+        paint: {
+          'fill-extrusion-color': '#f5b700',
+          'fill-extrusion-height': 0,
+          'fill-extrusion-height-transition': { duration: 1800, delay: 500 },
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.32,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      })
+      m.addLayer({ id: 'depto-halo', type: 'line', source: 'deptos', filter: ['==', ['get', 'nombre'], ''], paint: { 'line-color': '#f5b700', 'line-width': 9, 'line-blur': 8, 'line-opacity': 0.45 } })
+      m.addLayer({ id: 'depto-linea', type: 'line', source: 'deptos', filter: ['==', ['get', 'nombre'], ''], paint: { 'line-color': '#ffd24d', 'line-width': 2.4 } })
+      fetch(URL_DEPTOS)
+        .then((r) => r.json())
+        .then((g: Geo) => {
+          geo.current = g
+          setGeoListo(true)
+        })
+        .catch(() => undefined)
+      let hover: string | number | undefined
+      m.on('mousemove', 'deptos-hover', (e) => {
+        const id = e.features?.[0]?.id
+        if (id === hover) return
+        if (hover !== undefined) m.setFeatureState({ source: 'deptos', id: hover }, { hover: false })
+        hover = id
+        if (id !== undefined) m.setFeatureState({ source: 'deptos', id }, { hover: true })
+      })
+      m.on('mouseleave', 'deptos-hover', () => {
+        if (hover !== undefined) m.setFeatureState({ source: 'deptos', id: hover }, { hover: false })
+        hover = undefined
+      })
+      m.on('click', 'deptos-hover', (e) => {
+        if (m.queryRenderedFeatures(e.point, { layers: ['obras', 'columnas'] }).length) return
+        const n = e.features?.[0]?.properties?.nombre as string | undefined
+        if (n) cb.current.alElegirDepartamento(n)
+      })
 
       m.addSource('columnas', { type: 'geojson', data: columnas([]) })
       m.addLayer({
@@ -286,19 +360,55 @@ export default function Peru3D({
       })
   }, [departamentos, departamento, listo])
 
-  // al cambiar de zona, volar hacia ella
+  // al cambiar de zona: el departamento se levanta como bloque, el resto se oscurece y la cámara vuela y lo rodea
   const primera = useRef(true)
   useEffect(() => {
     const m = mapa.current
     if (!listo || !m) return
+    const clave = departamento ? claveDepartamento(departamento) : ''
+    const quieto = sinMovimiento()
+    const filtro: maplibregl.FilterSpecification = ['==', ['get', 'nombre'], clave]
+    for (const id of ['depto-bloque', 'depto-halo', 'depto-linea']) if (m.getLayer(id)) m.setFilter(id, filtro)
+    if (m.getLayer('deptos-velo')) m.setPaintProperty('deptos-velo', 'fill-opacity', clave ? ['case', ['==', ['get', 'nombre'], clave], 0, 0.62] : 0)
+    if (m.getLayer('depto-bloque')) {
+      m.setPaintProperty('depto-bloque', 'fill-extrusion-height', 0)
+      if (clave) window.setTimeout(() => m.getLayer('depto-bloque') && m.setPaintProperty('depto-bloque', 'fill-extrusion-height', 14000), 30)
+    }
+    if (m.getLayer('deptos-hover')) m.setLayoutProperty('deptos-hover', 'visibility', clave ? 'none' : 'visible')
+    etiqueta.current?.remove()
+    etiqueta.current = null
+    const c = centroDe(departamento)
+    if (clave && c) {
+      // el marcador mueve su elemento con transform: la animación va en un hijo para no pisarlo
+      const el = document.createElement('div')
+      const t = document.createElement('span')
+      t.className = 'marca-bloque'
+      t.textContent = titulo(departamento!)
+      el.append(t)
+      etiqueta.current = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(c).addTo(m)
+    }
     if (primera.current) {
       primera.current = false
       if (!departamento) return
     }
-    const c = centroDe(departamento)
-    const destino = c ? { center: c, zoom: 6.6, pitch: 58, bearing: -20 } : { ...VISTA_PAIS, zoom: zoomPais(pad(), VISTA_PAIS.zoom) }
-    m.flyTo({ ...destino, padding: pad(), duration: sinMovimiento() ? 0 : 2200, essential: true })
-  }, [departamento, listo, fondo, pad])
+    const caja = clave ? limites(geo.current, clave) : null
+    let orbita = 0
+    const rodear = () => {
+      if (quieto || !clave) return
+      orbita = window.setTimeout(() => !m.isMoving() && m.easeTo({ bearing: m.getBearing() + 28, duration: 12000, easing: (t) => t }), 300)
+    }
+    if (caja) {
+      m.once('moveend', rodear)
+      m.fitBounds(caja, { padding: pad(), pitch: 55, bearing: -18, duration: quieto ? 0 : 2800, curve: 1.5, maxZoom: 8.5, linear: false, essential: true })
+    } else {
+      const destino = c ? { center: c, zoom: 6.6, pitch: 58, bearing: -20 } : { ...VISTA_PAIS, zoom: zoomPais(pad(), VISTA_PAIS.zoom) }
+      m.flyTo({ ...destino, padding: pad(), duration: quieto ? 0 : 2200, essential: true })
+    }
+    return () => {
+      window.clearTimeout(orbita)
+      m.off('moveend', rodear)
+    }
+  }, [departamento, listo, fondo, pad, geoListo])
 
   // al abrir o cerrar un panel lateral, el país se reacomoda en el espacio que queda libre
   useEffect(() => {
@@ -308,8 +418,9 @@ export default function Peru3D({
     const ro = new ResizeObserver(() => {
       window.clearTimeout(t)
       t = window.setTimeout(() => {
-        const c = centroDe(departamento)
-        m.easeTo({ padding: pad(), ...(c ? {} : { zoom: zoomPais(pad(), VISTA_PAIS.zoom) }), duration: sinMovimiento() ? 0 : 700 })
+        const caja = departamento ? limites(geo.current, claveDepartamento(departamento)) : null
+        if (caja) m.fitBounds(caja, { padding: pad(), pitch: m.getPitch(), bearing: m.getBearing(), maxZoom: 8.5, duration: sinMovimiento() ? 0 : 700 })
+        else m.easeTo({ padding: pad(), ...(centroDe(departamento) ? {} : { zoom: zoomPais(pad(), VISTA_PAIS.zoom) }), duration: sinMovimiento() ? 0 : 700 })
       }, 120)
     })
     document.querySelectorAll('aside[aria-label="Resumen"], aside[aria-label="Análisis"]').forEach((a) => ro.observe(a))

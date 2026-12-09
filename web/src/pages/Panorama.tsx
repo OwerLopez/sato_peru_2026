@@ -4,7 +4,13 @@ import {
   ArrowRight,
   BarChart3,
   Building2,
+  Camera,
   ChevronRight,
+  Database,
+  HardHat,
+  Landmark,
+  MessageCircleQuestion,
+  Target,
   Coins,
   Compass,
   FileText,
@@ -24,6 +30,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, fmtDec, fmtFecha, fmtMes, fmtMillones, fmtNum, fmtPct, montoPartes, nombreObra, qs, titulo, useCalibracion, type Nivel } from '../api'
 import { useAmbito } from '../ambito'
+import { Acierto, CarteraZona, DatosAlDia, ObraEnFoco, PreguntaRapida, QuienConstruye, TiposQueSeAtrasan } from '../components/Centro'
 import { VistaPreviaCuaderno } from '../components/Factores'
 import { Ilustracion, type NombreIlustracion } from '../components/Ilustraciones'
 import { Cargando, CargandoPagina, Desplegable, ErrorMsg, InfoTip, NivelBadge, Panel, Seccion, Segmentado, Tendencia, Vacio } from '../components/ui'
@@ -206,7 +213,18 @@ function OpcionFuente({ activo, onClick, titulo: t, texto }: { activo: boolean; 
 function PanelIzquierdo({ d, departamento, fuente, setFuente, filtro, setFiltro, abierto, alternar }: { d: Resumen; departamento: string | null; fuente: Fuente; setFuente: (f: Fuente) => void; filtro: Filtro; setFiltro: (f: Filtro) => void; abierto: boolean; alternar: () => void }) {
   return (
     <PanelLateral lado="izq" titulo="Resumen" icono={<Layers className="size-4" aria-hidden />} abierto={abierto} alternar={alternar}>
-      <Resumen d={d} departamento={departamento} />
+      <div key={departamento ?? 'pais'} className="cambio-zona">
+        <Resumen d={d} departamento={departamento} />
+      </div>
+      <Desplegable titulo="Obra en foco" resumen="Las de más riesgo, con su foto de avance" icono={<Camera className="size-4" aria-hidden />}>
+        <ObraEnFoco departamento={departamento} />
+      </Desplegable>
+      <Desplegable titulo="Obras de la Contraloría" resumen="Lo que registra INFOBRAS en la zona" icono={<Building2 className="size-4" aria-hidden />} abierto={false}>
+        <CarteraZona cartera={d.cartera} />
+      </Desplegable>
+      <Desplegable titulo="Quién construye" resumen="Entidades que suelen atrasarse" icono={<Landmark className="size-4" aria-hidden />} abierto={false}>
+        <QuienConstruye departamento={departamento} />
+      </Desplegable>
       <Desplegable titulo="Qué ver en el mapa" resumen="Fuente y nivel de las obras" icono={<Compass className="size-4" aria-hidden />} abierto={false}>
         <Segmentado
           etiqueta="Qué obras mostrar en el mapa"
@@ -438,6 +456,18 @@ function PanelDerecho({ d, departamento, elegir, abierto, alternar }: { d: Resum
       </Desplegable>
       <Desplegable titulo="Cómo se reparte el riesgo" resumen="Obras con cuaderno digital" icono={<IconoTorta className="size-4" aria-hidden />} abierto={false}>
         <Reparto d={d} />
+      </Desplegable>
+      <Desplegable titulo="Obras que más se atrasan" resumen="Por tipo de obra, en todo el país" icono={<HardHat className="size-4" aria-hidden />} abierto={false}>
+        <TiposQueSeAtrasan />
+      </Desplegable>
+      <Desplegable titulo="¿Acierta el sistema?" resumen="Riesgo alto frente al azar" icono={<Target className="size-4" aria-hidden />} abierto={false}>
+        <Acierto />
+      </Desplegable>
+      <Desplegable titulo="Preguntar a Amauta" resumen="La ley de contrataciones, explicada" icono={<MessageCircleQuestion className="size-4" aria-hidden />} abierto={false}>
+        <PreguntaRapida />
+      </Desplegable>
+      <Desplegable titulo="Datos al día" resumen="De cuándo es la información" icono={<Database className="size-4" aria-hidden />} abierto={false}>
+        <DatosAlDia cuaderno={d.fecha_corte_cuaderno} cartera={d.fecha_corte_cartera} />
       </Desplegable>
     </PanelLateral>
   )
@@ -682,7 +712,13 @@ export default function Panorama() {
                   </span>
                 ))}
                 <span className="num font-semibold text-slate-900">{fmtNum(visibles.length)} obras en el mapa</span>
-                <span className="text-slate-500">Clic derecho y arrastre para girar</span>
+                {departamento ? (
+                  <button type="button" onClick={() => setDepartamento(null)} className="inline-flex items-center gap-1 rounded-full bg-senal px-2.5 py-0.5 font-semibold text-noche hover:brightness-110">
+                    <ArrowLeft className="size-3.5" aria-hidden /> Todo el Perú
+                  </button>
+                ) : (
+                  <span className="text-slate-500">Toque un departamento para verlo en bloque</span>
+                )}
               </div>
             </div>
           )}
