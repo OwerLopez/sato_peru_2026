@@ -17,18 +17,14 @@ Estado al 8/12/2026. Rama `audit/transformacion-integral`; CI verde en cada push
 - La descarga no se detiene si una fuente retira un archivo: usa la copia local y lo deja en el registro.
 - Pruebas: pytest, vitest y e2e.
 
-## Pendiente (lo más importante primero)
-1. **Predicción al día de las obras en ejecución.** Los modelos ya califican las 2 014 obras activas de INFOBRAS y las 4 698 con cuaderno digital, pero los datos tienen 99 días y hay deriva en 8 variables. Hace falta:
-   - recargar los datos y reentrenar (bloqueado por B1, la descarga de datos de OECE/INFOBRAS);
-   - programar esa recarga cada mes.
-
-   Comandos (en esta PC, desde `implementacion`):
+## Pendiente
+1. **Recarga mensual.** Cada mes, en esta PC, desde `implementacion`:
    ```powershell
-   .\.venv\Scripts\python -m sato.pipeline all
-   .\.venv\Scripts\python -m sato.serving.load_db
+   powershell -ExecutionPolicy Bypass -File .\scriptseentrenar.ps1
+   powershell -ExecutionPolicy Bypass -File .\scripts\publicar_produccion.ps1
    ```
-2. **Fusionar y desplegar.** Abrir un PR de `audit/transformacion-integral` hacia `main`, fusionarlo y desplegar con `scripts/publicar.ps1`. En el servidor hay que aplicar la migración 006 (la aplica `load_db`).
-3. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
+   Si un paso falla, `reentrenar.ps1 -Pasos <paso>,<siguientes>` retoma sin volver a descargar. La grilla experimental (`experiments`) y los embeddings se recalculan solo cuando se quiera revalidar los modelos: el modelo publicado usa los hiperparámetros ya validados.
+2. **Pruebas con 5 personas** del centro de control inmersivo (punto 6 de la hoja de ruta).
 
 ## Verificación local
 Desde `implementacion` y luego desde `web`:

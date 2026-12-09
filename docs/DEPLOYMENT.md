@@ -148,7 +148,25 @@ psql "$NEON_URL" -c "refresh materialized view sato.obra_prediccion_vigente; ref
 # psql "$NEON_URL" -v ON_ERROR_STOP=1 -c "set search_path to sato, public" -f db/migrations/005_perfiles_actor.sql
 ```
 
-Tras cada carga mensual se regenera y publica el lakehouse:
+**Publicación mensual sin asistencia (recomendada).** Tras `scripts/reentrenar.ps1`, desde `implementacion`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\publicar_produccion.ps1
+```
+
+El script (`sato/serving/publicar.py`) hace todo lo de esta sección y lo deja registrado en `logs\publicar_<fecha>.log`:
+
+1. Lee `DATABASE_URL_UNPOOLED` con `vercel env pull` a un archivo temporal. Nunca la imprime y borra el archivo al terminar.
+2. Exporta el lakehouse a `data/lake` (también lo usa la API local) y lo sube al Release `lake-<corte>`.
+3. Respalda Neon completo en `data/respaldos/neon_<fecha>.dump`.
+4. Aplica en Neon las migraciones pendientes. Registra 001 a 005 como base si falta `public.schema_migrations`.
+5. Reemplaza las tablas de datos en una sola transacción (`TRUNCATE` + `COPY`). Si algo falla, Neon queda exactamente como estaba. Usuarios, suscripciones, auditoría, revisiones y la caché del asistente no se tocan.
+6. Compara los conteos local y Neon.
+7. Actualiza `SATO_LAKE_URL` y `SATO_INFOBRAS_PORTAL=0` en Vercel, despliega producción y comprueba la API publicada.
+
+`SATO_INFOBRAS_PORTAL=0`: el portal de INFOBRAS no responde a servidores fuera del Perú. Producción sirve la copia de las galerías que guarda el equipo local (`python -m sato.services.galerias`, incluido en `reentrenar.ps1`), con la huella de las fotos de las obras en riesgo alto para el veredicto.
+
+Procedimiento manual equivalente para el lakehouse:
 
 ```bash
 python -m sato.lake.exportar <carpeta>                       # Parquet ordenados + manifest.json
