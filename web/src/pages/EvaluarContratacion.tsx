@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Simulador } from '../components/Simulador'
 import { Check, Search, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -246,6 +247,7 @@ export default function EvaluarContratacion() {
         <Selector tipo="entidad" valor={entidad} onChange={(v) => fijar('entidad', v)} />
         <Selector tipo="contratista" valor={contratista} onChange={(v) => fijar('contratista', v)} />
       </section>
+      <Simulador entidad={entidad} contratista={contratista} />
       {!entidad || !contratista ? (
         <div className="tarjeta">
           <Vacio
