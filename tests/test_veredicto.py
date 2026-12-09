@@ -123,3 +123,11 @@ def test_veredicto_pdf_de_una_obra_activa(api_client, monkeypatch):
 def test_veredicto_valida_el_codigo(api_client):
     assert api_client.get("/api/v1/cartera/abc/informe.pdf").status_code == 422
     assert api_client.get("/api/v1/cartera/999999999/veredicto", params={"fotos": False}).status_code == 404
+
+
+def test_huellas_reutiliza_las_guardadas(monkeypatch):
+    pedidas = []
+    monkeypatch.setattr(V, "_huella_url", lambda url: pedidas.append(url) or "ff00ff00ff00ff00")
+    out, completo = V.huellas([{"mes": "Feb 2026", "url": "a", "hash": "0000000000000000"}, {"mes": "Ene 2026", "url": "b"}])
+    assert completo and pedidas == ["b"]
+    assert [f["hash"] for f in out] == ["0000000000000000", "ff00ff00ff00ff00"]

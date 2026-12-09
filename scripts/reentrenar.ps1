@@ -33,6 +33,7 @@ function Invoke-Paso($nombre, [string[]]$argumentos) {
 
 Invoke-Paso "Pipeline: $($Pasos -join ', ')" (@('-m', 'sato.pipeline') + $Pasos)
 Invoke-Paso 'Carga en PostgreSQL y migraciones (incluye 006 y 007)' @('-m', 'sato.serving.load_db')
+Invoke-Paso 'Galerias de INFOBRAS y huellas de fotos (para produccion)' @('-m', 'sato.services.galerias')
 Invoke-Paso 'Avisos a suscriptores: obras que subieron a riesgo alto' @('-m', 'sato.services.escalamiento')
 Invoke-Paso 'Pruebas del backend' @('-m', 'pytest', 'tests', '-q', '-p', 'no:cacheprovider', '--ignore=tests/e2e')
 Write-Host "`nListo. Registro completo en $log" -ForegroundColor Green

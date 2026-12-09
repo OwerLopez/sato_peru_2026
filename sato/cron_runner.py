@@ -137,8 +137,20 @@ def sincronizar() -> str:
                   "La plataforma sigue sirviendo los datos del corte anterior.")
     else:
         avisos_monitoreo()
+        copiar_galerias()
         avisos_escalamiento()
     return estado
+
+
+def copiar_galerias() -> None:
+    """Guarda la galeria de INFOBRAS de cada obra en ejecucion (la produccion fuera del Peru no puede leer el portal)."""
+    from sato.services import galerias
+
+    try:
+        galerias.run()
+    except Exception as e:  # noqa: BLE001
+        log.exception("copia de galerias fallida")
+        notificar("copia de galerias de INFOBRAS fallida", f"No se pudieron copiar las galerias de fotos: {e}")
 
 
 def avisos_escalamiento() -> None:

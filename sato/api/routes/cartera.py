@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Literal
@@ -88,6 +89,10 @@ def detalle(codigo: str):
 # por informe mensual de la entidad). Se lee esa ficha bajo demanda, solo para el codigo pedido (digitos, sin URL libre:
 # no hay SSRF), y se guarda en memoria un dia para no repetir la consulta al portal del Estado.
 # Las imagenes no se copian: el navegador las pide directo a INFOBRAS (que las sirve con CORS abierto) y se cita la fuente.
+#
+# El portal no responde a servidores fuera del Peru (p. ej. Vercel): alli se usa SATO_INFOBRAS_PORTAL=0 y la API sirve la
+# copia que el equipo local guarda cada mes (sato.services.galerias), sin esperar al portal. Si el portal falla, no se le
+# vuelve a consultar durante 10 minutos (las fichas no esperan un tiempo de espera en cada visita).
 
 INFOBRAS = "https://infobras.contraloria.gob.pe"
 _FOTO = re.compile(
@@ -96,10 +101,17 @@ _FOTO = re.compile(
 _fotos_cache: dict[str, tuple[float, dict]] = {}
 _FOTOS_TTL = 24 * 3600
 _FOTOS_MAX = 2000
+_COPIA_TTL = 45 * 24 * 3600  # sin portal, la copia mensual del equipo local se considera vigente
+_PAUSA_PORTAL = 600
+_portal_caido_hasta = 0.0
+
+
+def portal_habilitado() -> bool:
+    return os.environ.get("SATO_INFOBRAS_PORTAL", "1") != "0"
 
 
 def _leer_fotos(codigo: str) -> list[dict]:
-    with httpx.Client(follow_redirects=True, timeout=20, headers={"User-Agent": "SATO-alerta-temprana (consulta publica)"}) as cli:
+    with httpx.Client(follow_redirects=True, timeout=12, headers={"User-Agent": "SATO-alerta-temprana (consulta publica)"}) as cli:
         # la ficha fija la obra en la sesion y redirige al resumen ejecutivo
         r = cli.get(f"{INFOBRAS}/InfobrasWeb/Mapa/Obra", params={"ObraId": codigo})
         r.raise_for_status()
@@ -145,17 +157,23 @@ def fotos(codigo: str):
     """
     if not codigo.isdigit() or len(codigo) > 9:
         raise HTTPException(422, "codigo invalido")
+    global _portal_caido_hasta
     ahora = time.time()
     hit = _fotos_cache.get(codigo)
     if hit and ahora - hit[0] < _FOTOS_TTL:
         return hit[1]
     guardada = _galeria_guardada(codigo)
-    if guardada and ahora - guardada[0] < _FOTOS_TTL:
+    con_portal = portal_habilitado()
+    if guardada and ahora - guardada[0] < (_FOTOS_TTL if con_portal else _COPIA_TTL):
         out = _respuesta(codigo, guardada[1]["fotos"], guardada[1]["total"], guardada[0])
     else:
         try:
+            if not con_portal or ahora < _portal_caido_hasta:
+                raise httpx.ConnectError("portal de INFOBRAS no disponible desde este servidor")
             lista = _leer_fotos(codigo)
         except httpx.HTTPError:
+            if con_portal and ahora >= _portal_caido_hasta:
+                _portal_caido_hasta = ahora + _PAUSA_PORTAL
             if guardada:
                 return _respuesta(codigo, guardada[1]["fotos"], guardada[1]["total"], guardada[0], desactualizada=True)
             # el portal no respondio: se informa sin fotos y no se guarda, para reintentar en la proxima visita

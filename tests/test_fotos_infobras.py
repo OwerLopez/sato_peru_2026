@@ -1,5 +1,8 @@
 """Lectura de la galeria de avance de INFOBRAS: se extraen mes y ruta, y no se acepta un codigo que no sea numerico."""
 
+import time
+
+import httpx
 import pytest
 from fastapi import HTTPException
 
@@ -19,6 +22,12 @@ HTML = """
 """
 
 
+@pytest.fixture(autouse=True)
+def _portal_sin_pausa(monkeypatch):
+    monkeypatch.setattr(cartera, "_portal_caido_hasta", 0.0)
+    monkeypatch.delenv("SATO_INFOBRAS_PORTAL", raising=False)
+
+
 def test_extrae_mes_y_ruta_de_cada_foto():
     fotos = cartera._FOTO.findall(HTML)
     assert fotos == [
@@ -35,7 +44,6 @@ def test_rechaza_codigos_no_numericos(codigo):
 
 
 def test_portal_caido_no_rompe_la_ficha(monkeypatch):
-    import httpx
 
     def falla(_):
         raise httpx.ConnectError("sin red")
@@ -47,7 +55,6 @@ def test_portal_caido_no_rompe_la_ficha(monkeypatch):
 
 
 def test_portal_caido_devuelve_la_ultima_copia_guardada(monkeypatch):
-    import httpx
 
     def falla(_):
         raise httpx.ConnectError("sin red")
@@ -61,7 +68,6 @@ def test_portal_caido_devuelve_la_ultima_copia_guardada(monkeypatch):
 
 
 def test_copia_reciente_evita_consultar_el_portal(monkeypatch):
-    import time
 
     def no_llamar(_):
         raise AssertionError("no debia consultar el portal")
@@ -95,3 +101,34 @@ def test_galeria_persiste_en_la_base():
         assert g and g[1]["total"] == 1 and g[1]["fotos"][0]["mes"] == "Ene 2026"
     finally:
         db.execute("delete from infobras_galeria where codigo_infobras = '000000001'")
+
+
+def test_portal_caido_se_pausa_y_no_se_vuelve_a_esperar(monkeypatch):
+    llamadas = []
+
+    def falla(c):
+        llamadas.append(c)
+        raise httpx.ConnectTimeout("sin respuesta")
+
+    monkeypatch.setattr(cartera, "_leer_fotos", falla)
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: None)
+    for c in ("995", "994"):
+        cartera._fotos_cache.pop(c, None)
+        assert cartera.fotos(c)["disponible"] is False
+    assert llamadas == ["995"]  # la segunda ficha no espera al portal caido
+
+
+def test_sin_portal_sirve_la_copia_mensual_sin_consultarlo(monkeypatch):
+    def no_llamar(c):
+        raise AssertionError("no debe consultar el portal")
+
+    monkeypatch.setenv("SATO_INFOBRAS_PORTAL", "0")
+    monkeypatch.setattr(cartera, "_leer_fotos", no_llamar)
+    hace_20_dias = time.time() - 20 * 24 * 3600
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: (hace_20_dias, {"fotos": [{"mes": "Nov 2026", "url": "u"}], "total": 1}))
+    cartera._fotos_cache.pop("993", None)
+    r = cartera.fotos("993")
+    assert r["disponible"] and not r["desactualizada"] and r["total"] == 1
+    monkeypatch.setattr(cartera, "_galeria_guardada", lambda c: None)
+    cartera._fotos_cache.pop("992", None)
+    assert cartera.fotos("992")["disponible"] is False

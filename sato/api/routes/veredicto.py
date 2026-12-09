@@ -113,15 +113,16 @@ def _huella_url(url: str) -> str | None:
 
 
 def huellas(fotos: list[dict], presupuesto: float = PRESUPUESTO_FOTOS_S) -> tuple[list[dict], bool]:
-    """Agrega 'hash' a cada foto en paralelo; devuelve (fotos, completo). Lo que no llega a tiempo queda sin huella."""
-    fotos = fotos[:MAX_FOTOS_HUELLA]
-    if not fotos:
-        return [], True
+    """Agrega 'hash' a cada foto en paralelo; devuelve (fotos, completo). Las que ya traen huella (guardada por
+    sato.services.galerias) no se descargan; lo que no llega a tiempo queda sin huella."""
+    out = [dict(f) for f in fotos[:MAX_FOTOS_HUELLA]]
+    faltan = [i for i, f in enumerate(out) if not f.get("hash")]
+    if not faltan:
+        return out, True
     ex = ThreadPoolExecutor(max_workers=6)
-    futuros = {ex.submit(_huella_url, f["url"]): i for i, f in enumerate(fotos)}
+    futuros = {ex.submit(_huella_url, out[i]["url"]): i for i in faltan}
     hechos, pendientes = wait(futuros, timeout=presupuesto)
     ex.shutdown(wait=False, cancel_futures=True)
-    out = [dict(f) for f in fotos]
     for fut in hechos:
         out[futuros[fut]]["hash"] = fut.result()
     return out, not pendientes and all(f.get("hash") for f in out)
@@ -247,7 +248,11 @@ def datos_obra(codigo: str, revisar_fotos: bool = True) -> dict:
     fotos = {"disponible": g.get("disponible", False), "total": g.get("total", 0), "desactualizada": g.get("desactualizada", False),
              "ultimo_mes": g["fotos"][0]["mes"] if g.get("fotos") else None, "revisadas": 0, "completo": True, "repetidas": []}
     if revisar_fotos and g.get("fotos"):
-        con, completo = huellas(g["fotos"])
+        if cartera.portal_habilitado():
+            con, completo = huellas(g["fotos"])
+        else:  # sin acceso al portal: solo las huellas guardadas por el equipo local
+            con = g["fotos"][:MAX_FOTOS_HUELLA]
+            completo = all(f.get("hash") for f in con)
         fotos.update(revisadas=sum(1 for f in con if f.get("hash")), completo=completo, repetidas=repetidas(con))
     card = (db.one("select valor from configuracion where clave = 'modelo_cartera'") or {}).get("valor") or {}
     hoy = dt.date.today()
@@ -356,7 +361,7 @@ def construir_pdf(d: dict) -> bytes:
                 f"{len(f['repetidas'])} grupo(s) de meses con la misma foto ({'; '.join(', '.join(g) for g in f['repetidas'])})."
                 if f["repetidas"] else "no hay fotos repetidas entre meses."))
             if not f["completo"]:
-                txt += " Algunas fotos no pudieron descargarse a tiempo y no se compararon."
+                txt += " Las demás fotos no se compararon."
         if f["desactualizada"]:
             txt += " La galería es la última copia guardada: el portal no respondió."
     E.append(_p(txt, st["cuerpo"]))
