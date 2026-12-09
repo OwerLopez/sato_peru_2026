@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { Building2, CalendarDays, ExternalLink, FileText, MapPin, Tag } from 'lucide-react'
+import { Activity, Building2, CalendarDays, Camera, ChartLine, Clock, Database, ExternalLink, FileText, HardHat, ListChecks, MapPin, Tag, TrendingUp, Wallet } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, ESTADO_OP, fmtFecha, fmtMes, fmtMillones, fmtNum, fmtPct, nombreObra, titulo, type Factor, type Nivel, urlSegura } from '../api'
 import { ListaFactores, VecesPromedio } from '../components/Factores'
+import { Ilustracion } from '../components/Ilustraciones'
+import { Cifra, Cuadricula100, Ficha, LineaTiempo, Medidor } from '../components/Visual'
+import { fotosDeObra, urlFoto } from '../lib/fotos'
 import { CargandoPagina, Dato, ErrorMsg, InfoTip, Migas, Seccion, Vacio } from '../components/ui'
 import { COLOR_NIVEL, COLORES, SERIE } from '../lib/colores'
 import { NIVEL_TEXTO } from '../lib/nivel'
@@ -38,15 +41,6 @@ interface Detalle {
   umbrales: Record<string, Umbral> | null
 }
 
-function Meta({ icono, children }: { icono: ReactNode; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-slate-600">
-      <span className="text-slate-400">{icono}</span>
-      {children}
-    </span>
-  )
-}
-
 export default function CarteraDetalle() {
   const { codigo = '' } = useParams()
   const q = useQuery({ queryKey: ['cartera', codigo], queryFn: () => api<Detalle>(`/cartera/${codigo}`) })
@@ -71,107 +65,196 @@ export default function CarteraDetalle() {
     .filter((x) => String(x.mes) >= String(o.fecha_inicio).slice(0, 7) || x.riesgo !== undefined)
     .sort((a, b) => String(a.mes).localeCompare(String(b.mes)))
   const tasaNivel = actual && u ? u.tasa_por_nivel_test[actual.nivel]?.tasa_retraso_observada : undefined
+  const fotos = fotosDeObra(o.codigo_infobras)
+  // con resultado aún abierto se muestra la estimación aunque INFOBRAS no tenga datos recientes de la obra
+  const conMedidor = !!actual && (activa || o.retraso_significativo === null)
+  const maxShap = Math.max(...suben.map((f) => f.shap), 0.0001)
+  const infobras = d.enlaces.find((e) => /infobras/i.test(e.fuente) && urlSegura(e.url))
+  const cifras = (
+    [
+      [<Wallet key="c" className="size-4" />, 'Costo de la obra', o.costo ? fmtMillones(o.costo) : null],
+      [<Clock key="p" className="size-4" />, 'Plazo previsto', o.plazo_dias ? `${fmtNum(o.plazo_dias)} días` : null],
+      [<CalendarDays key="i" className="size-4" />, 'Inicio', o.fecha_inicio ? fmtFecha(o.fecha_inicio) : null],
+      [<HardHat key="e" className="size-4" />, 'Quién la ejecuta', o.contratista ? titulo(o.contratista) : null],
+    ] as [ReactNode, string, string | null][]
+  ).filter(([, , v]) => v)
   return (
     <div className="space-y-5">
-      {d.corte_observacion && (
-        <p className="tarjeta p-4 text-sm text-slate-700">
-          Corte de INFOBRAS: {fmtFecha(d.corte_observacion)}.
-          {!d.version_temporal && ' Las probabilidades corresponden a un modelo histórico pendiente de reevaluación temporal.'}
-        </p>
-      )}
-      <div>
-        <Migas items={[{ a: '/cartera', l: 'Todas las obras del país' }, { l: 'Ficha de la obra' }]} />
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <h1 className="max-w-4xl font-display text-xl leading-snug font-semibold text-tinta sm:text-2xl" title={o.nombre}>
-            {nombreObra(o.nombre)}
-          </h1>
-          {o.cuaderno_id && (
-            <Link to={`/obras/${o.cuaderno_id}`} className="btn">
-              <FileText className="size-4" /> Ver alerta del cuaderno digital
-            </Link>
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-          <Meta icono={<MapPin className="size-4" />}>{[o.distrito, o.provincia, o.departamento].filter(Boolean).map(titulo).join(', ')}</Meta>
-          <Meta icono={<Building2 className="size-4" />}>{o.entidad}</Meta>
-          <Meta icono={<Tag className="size-4" />}>
-            {o.tipo_obra} · {o.modalidad}
-          </Meta>
-          <Meta icono={<CalendarDays className="size-4" />}>{ESTADO_OP[o.estado_operativo] ?? o.estado_operativo}</Meta>
-        </div>
-      </div>
+      <Migas items={[{ a: '/cartera', l: 'Todas las obras del país' }, { l: 'Ficha de la obra' }]} />
 
-      {actual && activa ? (
-        <section className="tarjeta overflow-hidden">
-          <div className="grid gap-5 p-5 md:grid-cols-[1.1fr_1.6fr]">
-            <div>
-              <div className="flex items-center gap-1 text-sm font-medium text-slate-600">
-                Riesgo de terminar con retraso significativo <InfoTip termino="retraso_significativo" />
-              </div>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-3xl font-semibold tracking-tight" style={{ color: COLOR_NIVEL[actual.nivel] }}>
-                  {NIVEL_TEXTO[actual.nivel]}
-                </span>
-                <span className="num text-lg font-medium text-slate-700">{fmtPct(actual.score)}</span>
-                <InfoTip termino="probabilidad" />
-              </div>
-              <div className="mt-1">
-                <VecesPromedio score={actual.score} base={u?.tasa_base_test} />
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {actual.tipo === 'seguimiento' ? `Seguimiento mensual con la ejecución del gasto · corte ${fmtFecha(actual.fecha_corte)}` : `Estimación al inicio de la obra (${fmtFecha(actual.fecha_corte)})`}
-              </div>
+      <section className="cartel rounded-3xl" aria-labelledby="titulo-obra">
+        {fotos[0] && (
+          <>
+            <img src={urlFoto(fotos[0])} alt="" style={{ objectPosition: fotos[0].encuadre }} className="ken-burns absolute inset-0 h-full w-full object-cover opacity-40" />
+            <div className="absolute inset-0 bg-gradient-to-r from-noche via-noche/80 to-noche/30" aria-hidden />
+          </>
+        )}
+        <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="relative grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.55fr_1fr]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap gap-2">
+              <Ficha icono={<MapPin className="size-4" />}>{[o.distrito, o.provincia, o.departamento].filter(Boolean).map(titulo).join(', ')}</Ficha>
+              {o.tipo_obra && <Ficha icono={<Tag className="size-4" />}>{o.tipo_obra}</Ficha>}
+              <Ficha icono={<Activity className="size-4" />}>{o.estado_ejecucion ?? ESTADO_OP[o.estado_operativo] ?? o.estado_operativo}</Ficha>
             </div>
-            <div>
-              <div className="mb-2 text-sm font-medium text-slate-600">Confiabilidad de este nivel</div>
-              {u && tasaNivel !== undefined && (
-                <p className="text-sm leading-relaxed text-slate-600">
-                  Entre las obras evaluadas desde {fmtFecha(u.periodo_test_desde)}, <b className="num text-slate-900">{Math.round(100 * tasaNivel)} de cada 100</b> clasificadas en nivel{' '}
-                  {NIVEL_TEXTO[actual.nivel].toLowerCase()} terminaron con retraso significativo; en promedio ocurrió en <span className="num">{Math.round(100 * u.tasa_base_test)}</span> de
-                  cada 100. El retraso es frecuente en la cartera, por eso el nivel indica prioridad relativa.
-                  <InfoTip termino="confiabilidad" className="ml-1 align-[-2px]" />
-                </p>
+            <h1 id="titulo-obra" title={o.nombre} className="mt-4 line-clamp-4 font-display text-2xl leading-tight font-semibold text-white sm:text-[2rem]">
+              {nombreObra(o.nombre)}
+            </h1>
+            <p className="mt-3 flex items-center gap-2 text-slate-700">
+              <Building2 className="size-4 shrink-0 text-slate-500" aria-hidden /> {o.entidad}
+            </p>
+            {cifras.length > 0 && (
+              <dl className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {cifras.map(([i, l, v]) => (
+                  <Cifra key={l} icono={i} l={l} v={v} />
+                ))}
+              </dl>
+            )}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {o.cuaderno_id && (
+                <Link to={`/obras/${o.cuaderno_id}`} className="btn-primario rounded-full">
+                  <FileText className="size-4" aria-hidden /> Ver su cuaderno de obra
+                </Link>
+              )}
+              {infobras && (
+                <a href={urlSegura(infobras.url)!} target="_blank" rel="noopener noreferrer" className="btn rounded-full">
+                  <Camera className="size-4" aria-hidden /> Fotos oficiales en INFOBRAS <ExternalLink className="size-3.5" aria-hidden />
+                </a>
               )}
             </div>
           </div>
-          <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4">
-            <div className="text-sm font-medium text-slate-700">Principales factores que elevan el riesgo</div>
-            {suben.length ? (
-              <ul className="mt-1.5 grid gap-x-6 gap-y-1 text-sm text-slate-800 md:grid-cols-3">
-                {suben.slice(0, 3).map((f) => (
-                  <li key={f.feature} className="flex gap-2">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-alto" aria-hidden />
-                    {f.descripcion}
-                  </li>
-                ))}
-              </ul>
+
+          <div className="vidrio rounded-2xl p-5">
+            {conMedidor && actual ? (
+              <>
+                <h2 className="flex items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600">
+                  {activa ? 'Riesgo de terminar con retraso' : 'Riesgo estimado al inicio'} <InfoTip termino="retraso_significativo" />
+                </h2>
+                <div className="mt-3">
+                  <Medidor
+                    posicion={actual.score}
+                    color={COLOR_NIVEL[actual.nivel]}
+                    valor={NIVEL_TEXTO[actual.nivel]}
+                    unidad={
+                      <>
+                        <span className="num font-semibold text-slate-900">{fmtPct(actual.score)}</span> de probabilidad
+                      </>
+                    }
+                    etiqueta={`Riesgo ${NIVEL_TEXTO[actual.nivel].toLowerCase()}, ${fmtPct(actual.score)} de probabilidad de terminar con retraso`}
+                  />
+                </div>
+                <div className="mt-2 text-center">
+                  <VecesPromedio score={actual.score} base={u?.tasa_base_test} />
+                </div>
+                {o.fecha_inicio && o.fin_programado && (
+                  <div className="mt-5">
+                    <LineaTiempo desde={o.fecha_inicio} hasta={o.fin_programado} etiquetaDesde="Inicio" etiquetaHasta="Debe terminar" />
+                  </div>
+                )}
+                {!activa && <p className="mt-3 text-center text-xs text-slate-500">INFOBRAS no tiene datos recientes de esta obra.</p>}
+              </>
             ) : (
-              <p className="mt-1 text-sm text-slate-500">No hay factores que eleven el riesgo registrados para esta estimación.</p>
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                <Ilustracion nombre="obras" className="h-24 w-32" />
+                <p className="text-slate-700">
+                  {o.retraso_significativo === null
+                    ? 'Resultado aún no determinable.'
+                    : o.retraso_significativo
+                      ? `Terminó con retraso${o.sobreplazo !== null ? `: se extendió ${fmtPct(o.sobreplazo)} de su plazo` : ''}.`
+                      : 'Terminó sin retraso significativo.'}
+                </p>
+                {ini && <p className="text-sm text-slate-500">Al inicio, SATO estimó {fmtPct(ini.score)} (riesgo {NIVEL_TEXTO[ini.nivel].toLowerCase()}).</p>}
+              </div>
             )}
           </div>
-        </section>
-      ) : (
-        <div className="tarjeta p-4 text-sm leading-relaxed text-slate-700">
-          <b>Resultado observado:</b>{' '}
-          {o.retraso_significativo === null
-            ? 'aún no determinable con los registros disponibles.'
-            : o.retraso_significativo
-              ? `la obra tuvo retraso significativo${o.sobreplazo !== null ? ` (se extendió ${fmtPct(o.sobreplazo)} de su plazo original)` : ''}.`
-              : 'la obra terminó sin retraso significativo.'}{' '}
-          {ini && `La estimación al inicio, hecha sin conocer el resultado, fue ${fmtPct(ini.score)} (riesgo ${NIVEL_TEXTO[ini.nivel].toLowerCase()}).`}
         </div>
+      </section>
+
+      {conMedidor && actual && (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <section className="tarjeta p-5 lg:col-span-2" aria-labelledby="t-razones">
+            <h2 id="t-razones" className="font-display text-xl font-semibold text-tinta">
+              Por qué está en este nivel
+            </h2>
+            {suben.length ? (
+              <ol className="mt-4 grid gap-3 md:grid-cols-3">
+                {suben.slice(0, 3).map((f) => (
+                  <li key={f.feature} className="rounded-xl border border-alto/25 bg-alto-suave/40 p-4">
+                    <span className="grid size-9 place-items-center rounded-lg bg-alto/20 text-alto">
+                      <TrendingUp className="size-5" aria-hidden />
+                    </span>
+                    <p className="mt-2.5 text-sm leading-snug text-slate-900">{f.descripcion}</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" role="img" aria-label={`Peso relativo ${Math.round((100 * f.shap) / maxShap)} de 100`}>
+                      <div className="h-full rounded-full bg-alto" style={{ width: `${(100 * f.shap) / maxShap}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">No hay señales que eleven el riesgo registradas para esta estimación.</p>
+            )}
+            <p className="mt-3 text-xs text-slate-500">
+              {actual.tipo === 'seguimiento' ? `Seguimiento mensual con la ejecución del gasto, corte ${fmtFecha(actual.fecha_corte)}.` : `Estimación al inicio de la obra (${fmtFecha(actual.fecha_corte)}).`}
+            </p>
+          </section>
+          <section className="tarjeta p-5" aria-labelledby="t-acierto">
+            <h2 id="t-acierto" className="font-display text-xl font-semibold text-tinta">
+              ¿Qué tan seguido acierta?
+            </h2>
+            {u && tasaNivel !== undefined ? (
+              <>
+                <Cuadricula100 className="mt-4" de={Math.round(100 * tasaNivel)} color={COLOR_NIVEL[actual.nivel]} etiqueta={`${Math.round(100 * tasaNivel)} de cada 100 obras en este nivel terminaron con retraso`} />
+                <p className="mt-3 text-sm text-slate-700">
+                  <b className="num text-white">{Math.round(100 * tasaNivel)} de cada 100</b> obras en riesgo {NIVEL_TEXTO[actual.nivel].toLowerCase()} terminaron con retraso. En promedio:{' '}
+                  <span className="num">{Math.round(100 * u.tasa_base_test)}</span>.
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">Sin datos de validación para este nivel.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {fotos.length > 0 && (
+        <section aria-labelledby="t-fotos">
+          <h2 id="t-fotos" className="mb-3 font-display text-xl font-semibold text-tinta">
+            Fotos
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fotos.map((f) => (
+              <figure key={f.archivo} className="tarjeta overflow-hidden p-0">
+                <img src={urlFoto(f)} alt={`${f.titulo}, ${f.lugar}`} loading="lazy" style={{ objectPosition: f.encuadre }} className="aspect-[16/10] w-full object-cover" />
+                <figcaption className="p-3 text-xs text-slate-500">
+                  <b className="block text-sm text-slate-900">{f.titulo}</b>
+                  {f.muestra === 'lugar' ? 'Lugar donde se ejecuta la obra. ' : ''}
+                  <a href={f.origen} target="_blank" rel="noreferrer" className="hover:underline">
+                    Foto: {f.autor} · {f.licencia} · Wikimedia Commons
+                  </a>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {d.corte_observacion && (
+        <p className="text-xs text-slate-500">
+          Corte de INFOBRAS: {fmtFecha(d.corte_observacion)}.
+          {!d.version_temporal && ' Las probabilidades corresponden a un modelo histórico pendiente de reevaluación temporal.'}
+        </p>
       )}
 
       <Tabs.Root defaultValue="factores">
         <Tabs.List className="pestanas" aria-label="Secciones de la ficha">
           <Tabs.Trigger value="factores" className="pestana">
-            Factores
+            <ListChecks className="size-4" aria-hidden /> Razones
           </Tabs.Trigger>
           <Tabs.Trigger value="gasto" className="pestana">
-            Ejecución del gasto
+            <ChartLine className="size-4" aria-hidden /> Gasto mes a mes
           </Tabs.Trigger>
           <Tabs.Trigger value="datos" className="pestana">
-            Datos de la obra
+            <Database className="size-4" aria-hidden /> Datos
           </Tabs.Trigger>
         </Tabs.List>
         <div className="pt-4">
