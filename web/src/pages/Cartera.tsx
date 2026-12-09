@@ -53,11 +53,11 @@ export default function Cartera() {
     .map((k) => ({ k, l: k === 'q' ? `“${f.q}”` : k === 'nivel' ? `Riesgo ${NIVEL_TEXTO[f.nivel as 'ALTO'].toLowerCase()}` : f[k as keyof typeof f], quitar: () => set({ [k]: null }) }))
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="obras"
         titulo="Todas las obras del país"
         descripcion={
           <>
-            Consulte obras registradas en INFOBRAS <InfoTip termino="cartera" className="align-[-2px]" /> y su probabilidad estimada de terminar con retraso significativo <InfoTip termino="retraso_significativo" className="align-[-2px]" />.
+            Lo que registra la Contraloría (INFOBRAS) <InfoTip termino="cartera" className="align-[-2px]" /> y qué tan probable es que cada obra termine tarde <InfoTip termino="retraso_significativo" className="align-[-2px]" />.
           </>
         }
       />

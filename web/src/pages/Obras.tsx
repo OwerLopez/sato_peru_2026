@@ -34,11 +34,11 @@ export default function Obras() {
     }))
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="alertas"
         titulo="Alertas de atraso"
         descripcion={
           <>
-            Obras con cuaderno de obra digital que podrían registrar un atraso formal <InfoTip termino="atraso_formal" className="align-[-2px]" /> en los próximos 60 días. Abra una obra para ver por qué.
+            Obras que podrían atrasarse <InfoTip termino="atraso_formal" className="align-[-2px]" /> en los próximos 60 días. Toque una para ver por qué.
           </>
         }
         acciones={

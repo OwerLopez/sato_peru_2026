@@ -1,3 +1,4 @@
+import { Ilustracion, type NombreIlustracion } from './Ilustraciones'
 import { AlertTriangle, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Info, RefreshCw, SearchX, TriangleAlert, X } from 'lucide-react'
 import { Dialog, Tooltip } from 'radix-ui'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
@@ -256,16 +257,49 @@ export function Migas({ items }: { items: { a?: string; l: string }[] }) {
   )
 }
 
-export function EncabezadoPagina({ titulo, descripcion, acciones, antes }: { titulo: ReactNode; descripcion?: ReactNode; acciones?: ReactNode; antes?: ReactNode }) {
+/**
+ * Encabezado de cada pantalla en forma de cartel de obra: título corto, una línea que dice para qué sirve,
+ * una ilustración animada que se reconoce de lejos y, si se dan, dos o tres cifras clave.
+ */
+export function EncabezadoPagina({
+  titulo,
+  descripcion,
+  acciones,
+  antes,
+  ilustracion,
+  cifras,
+}: {
+  titulo: ReactNode
+  descripcion?: ReactNode
+  acciones?: ReactNode
+  antes?: ReactNode
+  ilustracion?: NombreIlustracion
+  cifras?: { v: ReactNode; l: string; tono?: 'alto' | 'senal' }[]
+}) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 flex-1 basis-96">
-        {antes}
-        <div className="cinta mb-3 h-1.5 w-14 rounded-full" aria-hidden />
-        <h1 className="titulo-pagina">{titulo}</h1>
-        {descripcion && <p className="subtitulo-pagina">{descripcion}</p>}
-      </div>
-      {acciones && <div className="no-imprimir flex flex-wrap items-center gap-2">{acciones}</div>}
+    <div>
+      {antes}
+      <header className="cartel encabezado-cartel rounded-3xl">
+        <div className="cinta absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="relative flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-6 sm:px-7">
+          <div className="min-w-0 flex-1 basis-80">
+            <h1 className="titulo-pagina">{titulo}</h1>
+            {descripcion && <p className="subtitulo-pagina">{descripcion}</p>}
+            {cifras && cifras.length > 0 && (
+              <dl className="mt-4 flex flex-wrap gap-2.5">
+                {cifras.map((c) => (
+                  <div key={c.l} className="rounded-xl border border-white/10 bg-noche/50 px-3.5 py-2">
+                    <dd className={`num font-display text-2xl leading-none font-bold ${c.tono === 'alto' ? 'text-alto' : c.tono === 'senal' ? 'text-senal' : 'text-white'}`}>{c.v}</dd>
+                    <dt className="mt-1 text-xs text-slate-600">{c.l}</dt>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {acciones && <div className="no-imprimir mt-4 flex flex-wrap items-center gap-2">{acciones}</div>}
+          </div>
+          {ilustracion && <Ilustracion nombre={ilustracion} className="hidden h-36 w-48 shrink-0 sm:block" />}
+        </div>
+      </header>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { useFiltrosUrl } from '../lib/filtrosUrl'
 import { BarraProporcion, Cargando, CargandoPagina, EncabezadoPagina, ErrorMsg, InfoTip, NivelBadge, Paginacion, Seccion, Segmentado, Vacio } from '../components/ui'
 import { COLORES, SERIE } from '../lib/colores'
 import { DetalleTecnico, TablaPoliticas, type Modelo } from './Modelo'
+import { Cuadricula100 } from '../components/Visual'
 import { NIVEL_TEXTO } from '../lib/nivel'
 
 interface CardCartera {
@@ -20,16 +21,46 @@ interface CardCartera {
   periodos: Record<string, Record<string, (string | number)[]>>
 }
 
-function Respuesta({ icono, pregunta, respuesta, dato, ayuda }: { icono: ReactNode; pregunta: string; respuesta: ReactNode; dato: ReactNode; ayuda?: 'roc_auc' | 'calibracion' | 'backtest' }) {
+function Respuesta({ icono, pregunta, respuesta, dato, ayuda, visual, tecnico }: { icono: ReactNode; pregunta: string; respuesta: ReactNode; dato: ReactNode; ayuda?: 'roc_auc' | 'calibracion' | 'backtest'; visual?: ReactNode; tecnico?: ReactNode }) {
   return (
-    <div className="tarjeta flex flex-col p-4">
-      <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-marca-50 text-marca-600">{icono}</span>
+    <div className="tarjeta flex flex-col p-5">
+      <div className="flex items-center gap-2 font-display text-lg font-semibold text-tinta">
+        <span className="grid size-8 place-items-center rounded-lg bg-senal/15 text-senal">{icono}</span>
         {pregunta}
         {ayuda && <InfoTip termino={ayuda} />}
       </div>
-      <div className="num mt-3 text-2xl font-semibold tracking-tight text-slate-900">{dato}</div>
-      <p className="mt-1 text-sm leading-relaxed text-slate-600">{respuesta}</p>
+      {visual && <div className="mt-4">{visual}</div>}
+      <div className="num mt-4 font-display text-3xl font-bold text-white">{dato}</div>
+      <p className="mt-1 text-sm leading-relaxed text-slate-700">{respuesta}</p>
+      {tecnico && (
+        <details className="mt-auto pt-3 text-xs text-slate-500">
+          <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900">Detalle técnico</summary>
+          <p className="mt-1.5 leading-relaxed">{tecnico}</p>
+        </details>
+      )}
+    </div>
+  )
+}
+
+/** Dos barras para comparar: lo que se esperaba (o el esfuerzo) contra lo que resultó. */
+function DosBarras({ a, b, la, lb }: { a: number; b: number; la: string; lb: string }) {
+  const max = Math.max(a, b, 0.0001)
+  return (
+    <div className="space-y-2">
+      {[
+        { v: a, l: la, c: 'bg-marca-400' },
+        { v: b, l: lb, c: 'bg-senal' },
+      ].map((x) => (
+        <div key={x.l}>
+          <div className="flex justify-between text-xs text-slate-600">
+            <span>{x.l}</span>
+            <span className="num font-semibold text-slate-900">{fmtPct(x.v)}</span>
+          </div>
+          <div className="mt-1 h-3 overflow-hidden rounded-full bg-white/[0.07]">
+            <div className={`barra-crece h-full rounded-full ${x.c}`} style={{ width: `${(100 * x.v) / max}%` }} />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
@@ -383,39 +414,37 @@ export default function Laboratorio() {
   const dec10 = cal.data?.alerta_60d.deciles.at(-1)
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="acierto"
         titulo="¿Qué tan bien acierta el sistema?"
-        descripcion="Evidencia de que las predicciones funcionan: el modelo se entrenó con el pasado y se evaluó en meses posteriores que no conoció, comparando lo estimado con lo que realmente ocurrió."
+        descripcion="Se entrenó con el pasado y se probó en meses que no conocía: así se ve cuánto acierta."
       />
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Respuesta
           icono={<Scale className="size-4" />}
           pregunta="¿Distingue las obras que se atrasan?"
           ayuda="roc_auc"
+          visual={<Cuadricula100 de={Math.round(100 * mn.roc_auc)} color="var(--color-senal)" etiqueta={`${Math.round(100 * mn.roc_auc)} de cada 100 pares bien ordenados`} />}
           dato={`${Math.round(100 * mn.roc_auc)} de 100`}
-          respuesta={`Al comparar una obra que tuvo atraso formal con otra que no, el modelo asignó más riesgo a la primera en ${Math.round(100 * mn.roc_auc)} de cada 100 pares (ROC-AUC ${fmtDec(mn.roc_auc, 3)}; el azar sería 50).`}
+          respuesta="veces eligió bien cuál de dos obras se atrasaría. Al azar serían 50."
+          tecnico={`ROC-AUC ${fmtDec(mn.roc_auc, 3)}: probabilidad de que una obra con atraso formal reciba más riesgo que una sin atraso.`}
         />
         <Respuesta
           icono={<Gauge className="size-4" />}
-          pregunta="¿Son realistas las probabilidades?"
+          pregunta="¿Sus porcentajes son reales?"
           ayuda="calibracion"
+          visual={dec10 ? <DosBarras a={dec10.probabilidad_media} b={dec10.tasa_observada} la="Lo que estimó" lb="Lo que pasó" /> : undefined}
           dato={dec10 ? `${fmtPct(dec10.probabilidad_media)} → ${fmtPct(dec10.tasa_observada)}` : '—'}
-          respuesta={
-            dec10
-              ? `En el 10 % de obras con mayor riesgo, la probabilidad estimada promedio fue ${fmtPct(dec10.probabilidad_media)} y el atraso ocurrió en el ${fmtPct(dec10.tasa_observada)}. Las probabilidades están calibradas.`
-              : 'Sin datos de calibración.'
-          }
+          respuesta={dec10 ? 'Lo estimado y lo ocurrido casi coinciden en las obras de mayor riesgo.' : 'Sin datos de calibración.'}
+          tecnico={dec10 ? `Decil de mayor riesgo: probabilidad media ${fmtPct(dec10.probabilidad_media, 1)}, tasa observada ${fmtPct(dec10.tasa_observada, 1)}.` : undefined}
         />
         <Respuesta
           icono={<Crosshair className="size-4" />}
-          pregunta="¿Sirve para priorizar la supervisión?"
+          pregunta="¿Ayuda a decidir qué revisar?"
           ayuda="backtest"
+          visual={top10 ? <DosBarras a={0.1} b={top10.recall} la="Obras revisadas" lb="Atrasos encontrados" /> : undefined}
           dato={top10 ? `${fmtPct(top10.recall)} de los atrasos` : '—'}
-          respuesta={
-            top10
-              ? `Revisando cada mes solo el 10 % de obras con mayor riesgo se habría encontrado el ${fmtPct(top10.recall)} de los atrasos formales, con ${fmtPct(top10.precision, 1)} de aciertos frente a ${fmtPct(md.metricas.operacion_backtest_nacional!.prevalencia, 1)} al azar.`
-              : 'Sin datos de backtest.'
-          }
+          respuesta={top10 ? 'encontrados revisando solo el 10 % de obras con más riesgo cada mes.' : 'Sin datos de backtest.'}
+          tecnico={top10 ? `Precisión ${fmtPct(top10.precision, 1)} frente a ${fmtPct(md.metricas.operacion_backtest_nacional!.prevalencia, 1)} de prevalencia (azar).` : undefined}
         />
       </div>
       <div className="flex items-start gap-2 rounded-xl border border-linea bg-panel px-4 py-3 text-sm text-slate-600">

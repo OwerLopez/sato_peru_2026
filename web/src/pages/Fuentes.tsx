@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, CheckCircle2, CircleDot, ExternalLink, Info, XCircle } from 'lucide-react'
-import { useState } from 'react'
+import { AlertCircle, CheckCircle2, ChevronRight, CircleDot, ExternalLink, Info, XCircle } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { api, fmtFecha, fmtNum, fmtPct } from '../api'
-import { Cargando, CargandoPagina, EncabezadoPagina, ErrorMsg, InfoTip, Kpi, Panel, Seccion } from '../components/ui'
+import { Ilustracion, type NombreIlustracion } from '../components/Ilustraciones'
+import { Cargando, CargandoPagina, EncabezadoPagina, ErrorMsg, InfoTip, Panel, Seccion } from '../components/ui'
 
 interface Fuentes {
   corte: { fecha_corte: string; generado_en: string; descripcion: string } | null
@@ -144,6 +145,88 @@ function EstadoSync() {
   )
 }
 
+/** Diagrama: cinco fuentes oficiales entran a SATO y salen como alertas, fichas y mapa. */
+function DiagramaFuentes({ c }: { c: Record<string, number> }) {
+  const fuentes = [
+    { t: 'Cuaderno de obra digital', o: 'OECE', n: c.obras, u: 'obras' },
+    { t: 'Contratos públicos', o: 'SEACE', n: c.obras_con_contrato_seace, u: 'contratos' },
+    { t: 'Fichas de obra', o: 'INFOBRAS · Contraloría', n: c.obras_con_infobras, u: 'obras enlazadas' },
+    { t: 'Gasto mes a mes', o: 'SIAF · MEF', n: c.inversiones_con_siaf, u: 'inversiones' },
+    { t: 'Obras paralizadas', o: 'Contraloría', n: c.registros_contraloria, u: 'registros' },
+  ]
+  const salidas: { t: string; i: NombreIlustracion }[] = [
+    { t: 'Alertas de atraso', i: 'alertas' },
+    { t: 'Ficha de cada obra', i: 'obras' },
+    { t: 'Mapa del Perú', i: 'datos' },
+  ]
+  return (
+    <section className="tarjeta p-5 sm:p-6" aria-labelledby="t-diagrama">
+      <h2 id="t-diagrama" className="font-display text-xl font-semibold text-tinta">
+        Cómo llegan los datos
+      </h2>
+      <div className="mt-5 grid items-center gap-4 lg:grid-cols-[1.2fr_auto_0.8fr_auto_1fr]">
+        <ul className="space-y-2">
+          {fuentes.map((f) => (
+            <li key={f.t} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-slate-900">{f.t}</span>
+                <span className="block text-xs text-slate-500">{f.o}</span>
+              </span>
+              <span className="text-right">
+                <span className="num block font-display text-lg leading-none font-bold text-white">{fmtNum(f.n)}</span>
+                <span className="text-[0.7rem] text-slate-500">{f.u}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <Flecha />
+        <div className="relative mx-auto grid size-40 place-items-center rounded-full border-2 border-senal/60 bg-senal/10 text-center shadow-[0_0_60px_-10px_var(--color-senal)]">
+          <span className="pulso absolute inset-3 rounded-full text-senal/20" aria-hidden />
+          <span className="relative">
+            <span className="block font-display text-3xl font-bold text-senal">SATO</span>
+            <span className="block px-4 text-xs text-slate-700">une, revisa y estima el riesgo cada mes</span>
+          </span>
+        </div>
+        <Flecha />
+        <ul className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+          {salidas.map((x) => (
+            <li key={x.t} className="flex flex-col items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-center lg:flex-row lg:text-left">
+              <Ilustracion nombre={x.i} className="h-12 w-16 shrink-0" />
+              <span className="text-sm font-semibold text-slate-900">{x.t}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function Flecha() {
+  return (
+    <svg viewBox="0 0 60 20" className="mx-auto h-5 w-14 rotate-90 lg:rotate-0" aria-hidden>
+      <path d="M2 10H52" stroke="var(--color-senal)" strokeWidth="2" strokeDasharray="5 4" className="flujo-linea" />
+      <path d="M48 4l8 6-8 6" fill="none" stroke="var(--color-senal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Bloque técnico plegado: se abre solo si la persona lo pide. */
+function Plegado({ titulo: t, resumen, children }: { titulo: string; resumen: ReactNode; children: ReactNode }) {
+  return (
+    <details className="tarjeta group overflow-hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-3 p-5 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-5 shrink-0 text-senal transition-transform group-open:rotate-90" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-xl font-semibold text-tinta">{t}</span>
+          <span className="block text-sm text-slate-500">{resumen}</span>
+        </span>
+        <span className="hidden rounded-full border border-white/10 px-3 py-1 text-sm font-semibold text-slate-700 sm:inline group-open:hidden">Ver</span>
+      </summary>
+      <div className="border-t border-white/[0.07] [&_.tarjeta]:border-0 [&_.tarjeta]:bg-transparent [&_.tarjeta]:shadow-none">{children}</div>
+    </details>
+  )
+}
+
 export default function FuentesPage() {
   const q = useQuery({ queryKey: ['fuentes'], queryFn: () => api<Fuentes>('/fuentes') })
   const [linaje, setLinaje] = useState(false)
@@ -154,35 +237,30 @@ export default function FuentesPage() {
   const bytes = d.archivos.reduce((s, a) => s + (a.bytes ?? 0), 0)
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="datos"
         titulo="De dónde salen los datos"
-        descripcion={`Todos los datos provienen de fuentes oficiales abiertas del Estado peruano, sin datos simulados. Corte de datos: ${fmtFecha(d.corte?.fecha_corte)}.`}
+        descripcion={`Solo datos oficiales y abiertos del Estado peruano. Datos al ${fmtFecha(d.corte?.fecha_corte)}.`}
         acciones={
           <button className="btn" onClick={() => setLinaje(true)}>
             Ver los {fmtNum(d.archivos.length)} archivos oficiales
           </button>
         }
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi titulo="Obras con cuaderno digital" ayuda="cuaderno" valor={fmtNum(c.obras)} detalle={`${fmtNum(c.obras_historia_completa)} con historia completa desde el primer asiento.`} />
-        <Kpi titulo="Enlazadas a una inversión (CUI)" ayuda="cui" valor={fmtNum(c.obras_con_cui)} detalle={`${fmtPct(c.obras_con_cui / c.obras)} de las obras; permite unir Invierte.pe y SIAF.`} />
-        <Kpi titulo="Enlazadas a INFOBRAS" valor={fmtNum(c.obras_con_infobras)} detalle={`${fmtNum(c.obras_con_contrato_seace)} con contrato publicado en SEACE.`} />
-        <Kpi titulo="Inversiones con gasto mensual (SIAF)" ayuda="devengado" valor={fmtNum(c.inversiones_con_siaf)} detalle={`De obras con cuaderno digital o de la cartera INFOBRAS; además, ${fmtNum(c.registros_contraloria)} registros de obras paralizadas.`} />
-      </div>
-      <CalidadDatos />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <EstadoSync />
-        <Seccion titulo="Limitaciones conocidas" subtitulo="Condiciones de las fuentes que acotan lo que el sistema puede afirmar.">
-          <ul className="space-y-2 text-sm leading-relaxed text-slate-700">
-            {LIMITES.map((l) => (
-              <li key={l} className="flex gap-2">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-slate-400" aria-hidden />
-                {l}
-              </li>
-            ))}
-          </ul>
-        </Seccion>
-      </div>
+      <DiagramaFuentes c={c} />
+      <EstadoSync />
+      <Plegado titulo="Revisión de calidad de los datos" resumen="Verificaciones automáticas sobre cada carga: qué falta y qué se descartó.">
+        <CalidadDatos />
+      </Plegado>
+      <Plegado titulo="Límites conocidos" resumen="Lo que los datos públicos no permiten afirmar.">
+        <ul className="space-y-2 p-5 text-sm leading-relaxed text-slate-700">
+          {LIMITES.map((l) => (
+            <li key={l} className="flex gap-2">
+              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-slate-400" aria-hidden />
+              {l}
+            </li>
+          ))}
+        </ul>
+      </Plegado>
       <Panel abierto={linaje} onClose={() => setLinaje(false)} titulo="Linaje de los datos" subtitulo={`${fmtNum(d.archivos.length)} archivos oficiales · ${fmtNum(bytes / 1e9, 2)} GB en total`} ancho="max-w-4xl">
         <p className="mb-3 flex items-center gap-1 text-sm text-slate-600">
           URL de origen, tamaño, fecha de modificación declarada por el servidor, fecha de descarga y huella SHA-256 de cada archivo.

@@ -21,9 +21,9 @@ export default function Suscribirse() {
   const provincias = useQuery({ queryKey: ['provincias', dep], queryFn: () => api<string[]>(`/ambitos/${encodeURIComponent(dep)}/provincias`), enabled: !!dep, staleTime: Infinity })
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="correo"
         titulo="Recibir alertas por correo"
-        descripcion="Un resumen semanal con las obras de su ámbito que están en riesgo alto. Es gratuito, requiere confirmar el correo y puede darse de baja desde cualquier mensaje."
+        descripcion="Cada semana, las obras en riesgo alto de su zona. Gratis, y puede darse de baja cuando quiera."
       />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <form

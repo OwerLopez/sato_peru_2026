@@ -119,9 +119,9 @@ export default function Actores() {
     }))
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="actores"
         titulo="Entidades y contratistas"
-        descripcion="Historial oficial de cada entidad que contrata obras y de cada contratista que las ejecuta: cuántas terminaron con retraso significativo frente al promedio del Perú. Sirve para preparar la supervisión y para decidir con quién contratar; no califica la honestidad de nadie."
+        descripcion="Cómo les fue antes a quienes contratan y a quienes construyen. Sirve para supervisar y decidir; no califica la honestidad de nadie."
         acciones={
           <Link to="/evaluar" className="btn-primario">
             Revisar una contratación

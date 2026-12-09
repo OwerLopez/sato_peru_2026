@@ -11,9 +11,9 @@ const SUGERENCIAS = [
 export default function AsistentePagina() {
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="ley"
         titulo="Preguntar a Amauta"
-        descripcion="Pregunte cómo se ejecutan y controlan las obras públicas. Amauta responde con la Ley 32069 y sus reglamentos, y cita el artículo exacto."
+        descripcion="Pregunte con sus palabras. Amauta responde con la Ley 32069 y le muestra el artículo."
       />
       <Seccion titulo="Consultar la normativa">
         <Asistente sugerencias={SUGERENCIAS} />

@@ -328,9 +328,9 @@ export default function Sistema() {
   const cal = s.calidad ?? {}
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="sistema"
         titulo="Estado del sistema"
-        descripcion="Salud de la plataforma calculada en cada consulta: disponibilidad, frescura de los datos, resultado de cada actualización y comportamiento del modelo con datos nuevos."
+        descripcion="Si los datos están al día y todo funciona bien, revisado en cada consulta."
       />
       <Semaforo e={s} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

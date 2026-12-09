@@ -238,7 +238,7 @@ export default function EvaluarContratacion() {
   })
   return (
     <div className="space-y-6">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="contrato"
         titulo="Revisar una contratación"
         descripcion="Antes de firmar, vea cómo les fue antes a la entidad y a la contratista, y si ya trabajaron juntas."
       />

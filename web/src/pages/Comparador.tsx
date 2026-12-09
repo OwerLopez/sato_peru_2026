@@ -53,9 +53,9 @@ export default function Comparador() {
   const maxTasa = Math.max(...filas.map((f) => f.tasa_retraso_historica ?? 0), 0.01)
   return (
     <div className="space-y-5">
-      <EncabezadoPagina
+      <EncabezadoPagina ilustracion="comparar"
         titulo="Comparar obras por zona y sector"
-        descripcion="Compare dónde se concentran los retrasos: la tasa histórica observada en obras ya terminadas frente al riesgo estimado de las obras que hoy están en ejecución (cartera INFOBRAS)."
+        descripcion="Dónde se concentran los retrasos: lo que pasó con las obras terminadas frente al riesgo de las que hoy están en marcha."
         acciones={
           <Segmentado
             etiqueta="Agrupar por"
