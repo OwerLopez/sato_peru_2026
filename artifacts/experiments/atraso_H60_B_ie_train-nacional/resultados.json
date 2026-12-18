@@ -129,73 +129,73 @@
   ],
   "test": [
    "2025-12-31",
-   "2026-06-30",
-   16756,
-   842
+   "2026-08-31",
+   22508,
+   1169
   ]
  },
  "modelos": {
   "lgbm": {
    "params": {
-    "num_leaves": 31,
+    "num_leaves": 15,
     "min_child_samples": 20,
-    "n_estimators": 91
+    "n_estimators": 111
    },
-   "valid_pr_auc": 0.11205069304526843,
-   "umbral_f2_valid": 0.05733443007864776,
+   "valid_pr_auc": 0.11072514512602502,
+   "umbral_f2_valid": 0.05646809679910637,
    "arequipa": {
-    "n": 693,
-    "positivos": 63,
-    "prevalencia": 0.09090909090909091,
-    "pr_auc": 0.1796988111645903,
-    "roc_auc": 0.7036785084404132,
-    "brier": 0.07971387692193371,
-    "umbral": 0.05733443007864776,
-    "alertas": 393,
-    "precision": 0.13231552162849872,
-    "recall": 0.8253968253968254,
-    "f1": 0.22807017543859648,
-    "f2": 0.40310077519379844,
-    "tp": 52,
-    "fp": 341,
-    "fn": 11,
-    "tn": 289,
-    "precision_top5": 0.2857142857142857,
-    "recall_top5": 0.15873015873015872,
-    "precision_top10": 0.21739130434782608,
-    "recall_top10": 0.23809523809523808,
-    "precision_top20": 0.17985611510791366,
-    "recall_top20": 0.3968253968253968,
-    "obras_con_onset_en_test": 42,
-    "obras_alertadas_antes_del_onset": 39,
-    "anticipacion_mediana_dias": 40.0
+    "n": 916,
+    "positivos": 85,
+    "prevalencia": 0.0927947598253275,
+    "pr_auc": 0.17998287784858769,
+    "roc_auc": 0.6843349614213916,
+    "brier": 0.08169627620492055,
+    "umbral": 0.05646809679910637,
+    "alertas": 545,
+    "precision": 0.12293577981651377,
+    "recall": 0.788235294117647,
+    "f1": 0.2126984126984127,
+    "f2": 0.3785310734463277,
+    "tp": 67,
+    "fp": 478,
+    "fn": 18,
+    "tn": 353,
+    "precision_top5": 0.2391304347826087,
+    "recall_top5": 0.12941176470588237,
+    "precision_top10": 0.2608695652173913,
+    "recall_top10": 0.2823529411764706,
+    "precision_top20": 0.18579234972677597,
+    "recall_top20": 0.4,
+    "obras_con_onset_en_test": 56,
+    "obras_alertadas_antes_del_onset": 51,
+    "anticipacion_mediana_dias": 43.0
    },
    "nacional": {
-    "n": 16756,
-    "positivos": 842,
-    "prevalencia": 0.050250656481260446,
-    "pr_auc": 0.13399040752175786,
-    "roc_auc": 0.7386350237037138,
-    "brier": 0.04584911690102682,
-    "umbral": 0.05733443007864776,
-    "alertas": 5706,
-    "precision": 0.0991938310550298,
-    "recall": 0.672209026128266,
-    "f1": 0.17287721441661577,
-    "f2": 0.3118800969803835,
-    "tp": 566,
-    "fp": 5140,
-    "fn": 276,
-    "tn": 10774,
-    "precision_top5": 0.1801909307875895,
-    "recall_top5": 0.17933491686460806,
-    "precision_top10": 0.1515513126491647,
-    "recall_top10": 0.3016627078384798,
-    "precision_top20": 0.11996418979409132,
-    "recall_top20": 0.47743467933491684,
-    "obras_con_onset_en_test": 534,
-    "obras_alertadas_antes_del_onset": 415,
-    "anticipacion_mediana_dias": 49.0
+    "n": 22508,
+    "positivos": 1169,
+    "prevalencia": 0.05193708903500977,
+    "pr_auc": 0.13635706181081417,
+    "roc_auc": 0.7374161720542768,
+    "brier": 0.04725683733244449,
+    "umbral": 0.05646809679910637,
+    "alertas": 7994,
+    "precision": 0.1013259944958719,
+    "recall": 0.6928999144568007,
+    "f1": 0.17679799192404236,
+    "f2": 0.3196527229676401,
+    "tp": 810,
+    "fp": 7184,
+    "fn": 359,
+    "tn": 14155,
+    "precision_top5": 0.18755555555555556,
+    "recall_top5": 0.1804961505560308,
+    "precision_top10": 0.15415370946246112,
+    "recall_top10": 0.2968349016253208,
+    "precision_top20": 0.12527765437583296,
+    "recall_top20": 0.48246364414029086,
+    "obras_con_onset_en_test": 721,
+    "obras_alertadas_antes_del_onset": 578,
+    "anticipacion_mediana_dias": 62.0
    }
   }
  },
@@ -203,33 +203,33 @@
   {
    "score": "s_lgbm",
    "metrica": "pr",
-   "media": 0.18831141683636501,
-   "ic_inf": 0.11572503668691177,
-   "ic_sup": 0.26966015491426826
+   "media": 0.1918397053000818,
+   "ic_inf": 0.12353687967150916,
+   "ic_sup": 0.2832286953964598
   },
   {
    "score": "s_lgbm",
    "metrica": "roc",
-   "media": 0.7031642435836507,
-   "ic_inf": 0.6253163446789455,
-   "ic_sup": 0.7716319436425862
+   "media": 0.6869505788363321,
+   "ic_inf": 0.6087490607612102,
+   "ic_sup": 0.7612367375414677
   }
  ],
  "bootstrap_nacional": [
   {
    "score": "s_lgbm",
    "metrica": "pr",
-   "media": 0.13543919256518408,
-   "ic_inf": 0.11664245723278285,
-   "ic_sup": 0.16024300277136608
+   "media": 0.137161672847594,
+   "ic_inf": 0.11918290266443349,
+   "ic_sup": 0.15398239194289778
   },
   {
    "score": "s_lgbm",
    "metrica": "roc",
-   "media": 0.7390506247766438,
-   "ic_inf": 0.718751465865502,
-   "ic_sup": 0.7589050733949315
+   "media": 0.7369030077016377,
+   "ic_inf": 0.7209631456981443,
+   "ic_sup": 0.7539302713469836
   }
  ],
- "segundos": 12.3
+ "segundos": 22.1
 }
